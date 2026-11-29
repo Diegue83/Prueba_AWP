@@ -45,6 +45,9 @@ public class Domicilio {
     @Column(name = "municipio", nullable = false, columnDefinition = "TEXT")
     private String municipio;
 
+    @Column(name = "ciudad", columnDefinition = "TEXT")
+    private String ciudad;
+
     @Column(name = "estado", nullable = false, columnDefinition = "TEXT")
     private String estado;
 

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/router.dart';
 import '../../core/format/formato.dart';
+import '../../core/security/autorizacion_biometrica.dart';
 import '../../core/session/session_controller.dart';
 import '../../data/models/cuenta.dart';
 import '../../data/repositories/cuenta_repository.dart';
@@ -18,6 +19,19 @@ class CuentaPage extends StatefulWidget {
 
 class _CuentaPageState extends State<CuentaPage> {
   late Future<Saldo> _saldo = _consultar();
+  late Future<(bool, bool)> _huella = _consultarHuella();
+
+  Future<(bool, bool)> _consultarHuella() async {
+    final biometria = context.read<AutorizacionBiometrica>();
+    final clienteId = context.read<SessionController>().sesion!.clienteId;
+    return (await biometria.disponible(), await biometria.activada(clienteId));
+  }
+
+  Future<void> _desactivarHuella() async {
+    final clienteId = context.read<SessionController>().sesion!.clienteId;
+    await context.read<AutorizacionBiometrica>().desactivar(clienteId);
+    setState(() => _huella = _consultarHuella());
+  }
 
   Future<Saldo> _consultar() {
     final cuenta = context.read<SessionController>().sesion!.numeroCuenta;
@@ -104,6 +118,24 @@ class _CuentaPageState extends State<CuentaPage> {
                           subtitle: const Text('Activa tu app autenticadora (2FA)'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.go(Rutas.segundoFactor),
+                        ),
+                        FutureBuilder<(bool, bool)>(
+                          future: _huella,
+                          builder: (context, foto) {
+                            final (disponible, activa) = foto.data ?? (false, false);
+                            if (!disponible) {
+                              return const SizedBox.shrink();
+                            }
+                            return SwitchListTile(
+                              secondary: const Icon(Icons.fingerprint),
+                              title: const Text('Pagar con huella en este celular'),
+                              subtitle: Text(activa
+                                  ? 'Activa: tus pagos se autorizan con tu huella'
+                                  : 'Se activa al registrar tu código de seguridad'),
+                              value: activa,
+                              onChanged: activa ? (_) => _desactivarHuella() : null,
+                            );
+                          },
                         ),
                         const Divider(height: 1),
                         ListTile(

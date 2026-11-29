@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../app/router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/format/formato.dart';
+import '../../core/security/autorizacion_biometrica.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/validation/validadores.dart';
 import '../../data/models/cuenta.dart';
@@ -32,6 +33,7 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
   final _codigo = TextEditingController();
   late final String _claveIdempotencia = _generarClave();
   late final Future<Saldo> _saldo = _consultarSaldo();
+  late final Future<bool> _huellaActiva = _consultarHuella();
   bool _aceptado = false;
   bool _pagando = false;
   String? _errorCodigo;
@@ -49,18 +51,24 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
     return context.read<CuentaRepository>().consultarSaldo(cuenta);
   }
 
+  Future<bool> _consultarHuella() async {
+    final biometria = context.read<AutorizacionBiometrica>();
+    final clienteId = context.read<SessionController>().sesion!.clienteId;
+    return await biometria.disponible() && await biometria.activada(clienteId);
+  }
+
   @override
   void dispose() {
     _codigo.dispose();
     super.dispose();
   }
 
-  Future<void> _pagar() async {
+  Future<void> _pagar({bool conHuella = false}) async {
     setState(() {
       _errorCodigo = null;
       _error = null;
     });
-    if (!_formulario.currentState!.validate() || !_aceptado) {
+    if (!_aceptado || (!conHuella && !_formulario.currentState!.validate())) {
       return;
     }
     final confirmado = await showDialog<bool>(
@@ -83,12 +91,22 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
     }
 
     final sesion = context.read<SessionController>().sesion!;
+    final codigo = conHuella
+        ? await context.read<AutorizacionBiometrica>().codigoParaPagar(sesion.clienteId)
+        : _codigo.text.trim();
+    if (!mounted) {
+      return;
+    }
+    if (codigo == null) {
+      setState(() => _error = const ApiException(mensaje: 'No se confirmó la huella; el pago no se envió.'));
+      return;
+    }
     final solicitud = SolicitudPago(
       numeroCuenta: sesion.numeroCuenta,
       producto: _flujo.producto,
       monto: _flujo.monto,
       referencia: _flujo.referencia,
-      codigo2fa: _codigo.text.trim(),
+      codigo2fa: codigo,
     );
     setState(() => _pagando = true);
     try {
@@ -146,6 +164,7 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
         body: Stack(
           children: [
             Form(
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               key: _formulario,
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -155,7 +174,28 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _Resumen(flujo: _flujo, numeroCuenta: sesion?.numeroCuenta, saldo: _saldo),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 8),
+                        CheckboxListTile(
+                          value: _aceptado,
+                          onChanged: _pagando ? null : (v) => setState(() => _aceptado = v ?? false),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Revisé los datos y autorizo el cargo a mi cuenta'),
+                        ),
+                        FutureBuilder<bool>(
+                          future: _huellaActiva,
+                          builder: (context, foto) => foto.data == true
+                              ? Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: FilledButton.icon(
+                                    onPressed: _aceptado && !_pagando ? () => _pagar(conHuella: true) : null,
+                                    icon: const Icon(Icons.fingerprint),
+                                    label: Text('Pagar ${Formato.moneda(_flujo.total)} con huella'),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        const SizedBox(height: 8),
                         TextFormField(
                           controller: _codigo,
                           enabled: !_pagando,
@@ -172,14 +212,6 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           validator: Validadores.codigo2fa,
                         ),
-                        const SizedBox(height: 8),
-                        CheckboxListTile(
-                          value: _aceptado,
-                          onChanged: _pagando ? null : (v) => setState(() => _aceptado = v ?? false),
-                          controlAffinity: ListTileControlAffinity.leading,
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Revisé los datos y autorizo el cargo a mi cuenta'),
-                        ),
                         if (_error != null) ...[
                           const SizedBox(height: 8),
                           _ErrorPago(error: _error!),
@@ -191,7 +223,7 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                               : 'Pagar ${Formato.moneda(_flujo.total)}',
                           icono: Icons.lock_outline,
                           cargando: _pagando,
-                          alPresionar: _aceptado ? _pagar : null,
+                          alPresionar: _aceptado ? () => _pagar() : null,
                         ),
                       ],
                     ),

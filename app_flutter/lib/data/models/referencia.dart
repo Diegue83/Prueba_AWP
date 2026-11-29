@@ -20,6 +20,7 @@ class ReferenciaVerificada {
     required this.idProducto,
     this.codigoProveedor,
     this.saldo,
+    this.simulada = false,
   });
 
   factory ReferenciaVerificada.desdeJson(Map<String, dynamic> json) => ReferenciaVerificada(
@@ -41,6 +42,9 @@ class ReferenciaVerificada {
 
   /// Positivo: adeudo pendiente. Cero: al corriente. Negativo: saldo a favor.
   final double? saldo;
+
+  /// true cuando la validó la app con reglas locales porque el proveedor no ofrece verificación previa.
+  final bool simulada;
 
   bool get esValida => estado == EstadoReferencia.valida;
 }

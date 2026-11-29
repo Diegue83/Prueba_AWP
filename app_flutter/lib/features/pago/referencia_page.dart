@@ -10,7 +10,7 @@ import '../../core/format/formato.dart';
 import '../../core/validation/validadores.dart';
 import '../../data/models/producto.dart';
 import '../../data/models/referencia.dart';
-import '../../data/repositories/pago_repository.dart';
+import '../../data/validacion/validacion_referencia.dart';
 import '../../shared/widgets/estados.dart';
 import '../../shared/widgets/logo_servicio.dart';
 import 'flujo_pago.dart';
@@ -73,9 +73,8 @@ class _ReferenciaPageState extends State<ReferenciaPage> {
       _verificacion = null;
     });
     try {
-      final resultado = await context
-          .read<PagoRepository>()
-          .verificarReferencia(_producto, _normalizar(_referencia.text));
+      final resultado =
+          await context.read<ValidacionReferencia>().validar(_producto, _normalizar(_referencia.text));
       setState(() {
         _verificacion = resultado;
         final saldo = resultado.saldo;
@@ -110,6 +109,7 @@ class _ReferenciaPageState extends State<ReferenciaPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Datos del pago')),
       body: Form(
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         key: _formulario,
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -301,15 +301,15 @@ class _TarjetaResultado extends StatelessWidget {
     }
     return switch (verificacion.estado) {
       EstadoReferencia.valida => _TarjetaResultado._(
-          icono: Icons.verified,
-          titulo: 'Referencia válida',
+          icono: verificacion.simulada ? Icons.rule : Icons.verified,
+          titulo: verificacion.simulada ? 'Referencia válida (validación simulada)' : 'Referencia verificada con el proveedor',
           mensaje: verificacion.mensaje,
           tipo: _Tipo.exito,
           extra: extra,
         ),
       EstadoReferencia.invalida => _TarjetaResultado._(
           icono: Icons.cancel,
-          titulo: 'Referencia no válida',
+          titulo: verificacion.simulada ? 'Referencia no válida' : 'El proveedor rechazó la referencia',
           mensaje: '${verificacion.mensaje}. Revisa el dato e intenta de nuevo.',
           tipo: _Tipo.error,
         ),

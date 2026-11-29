@@ -114,6 +114,7 @@ public class ClienteMapper {
         respuesta.setNumeroInterior(domicilio.getNumeroInterior());
         respuesta.setColonia(domicilio.getColonia());
         respuesta.setMunicipio(domicilio.getMunicipio());
+        respuesta.setCiudad(domicilio.getCiudad());
         respuesta.setEstado(domicilio.getEstado());
         respuesta.setCodigoPostal(domicilio.getCodigoPostal());
         respuesta.setPais(domicilio.getPais());
@@ -126,6 +127,7 @@ public class ClienteMapper {
         destino.setNumeroInterior(limpiar(origen.getNumeroInterior()));
         destino.setColonia(limpiar(origen.getColonia()));
         destino.setMunicipio(limpiar(origen.getMunicipio()));
+        destino.setCiudad(limpiar(origen.getCiudad()));
         destino.setEstado(limpiar(origen.getEstado()));
         destino.setCodigoPostal(origen.getCodigoPostal());
         destino.setPais(limpiar(origen.getPais()));

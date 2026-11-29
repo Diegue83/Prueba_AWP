@@ -41,6 +41,10 @@ public class DomicilioRequest extends SolicitudEstricta {
     @Pattern(regexp = "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]++(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]++)*+$",
             message = "domicilio.estado: solo admite letras y espacios")
     private String estado;
+    @Size(max = 80, message = "domicilio.ciudad: admite máximo 80 caracteres")
+    @Pattern(regexp = "^(?:|[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,#&'/-]+)$",
+            message = "domicilio.ciudad: contiene caracteres no permitidos")
+    private String ciudad;
     @NotBlank(message = "domicilio.codigoPostal: es obligatorio")
     @Pattern(regexp = "^\\d{5}$", message = "domicilio.codigoPostal: debe contener exactamente 5 dígitos")
     private String codigoPostal;

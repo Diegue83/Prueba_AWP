@@ -64,6 +64,7 @@ class _LoginPageState extends State<LoginPage> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: AutofillGroup(
                 child: Form(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   key: _formulario,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

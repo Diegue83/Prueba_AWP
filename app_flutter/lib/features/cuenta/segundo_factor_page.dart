@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/security/autorizacion_biometrica.dart';
+import '../../core/session/session_controller.dart';
 import '../../core/validation/validadores.dart';
 import '../../data/models/cuenta.dart';
 import '../../data/repositories/cuenta_repository.dart';
 import '../../shared/widgets/estados.dart';
 
-/// Registro y activación del segundo factor (TOTP). El secreto solo se muestra una vez.
+/// Registro y activación del segundo factor (TOTP). El secreto solo se muestra una vez; en un celular
+/// con huella se puede guardar en el dispositivo para autorizar los pagos con la huella.
 class SegundoFactorPage extends StatefulWidget {
   const SegundoFactorPage({super.key});
 
@@ -20,12 +23,16 @@ class SegundoFactorPage extends StatefulWidget {
 class _SegundoFactorPageState extends State<SegundoFactorPage> {
   final _formulario = GlobalKey<FormState>();
   final _codigo = TextEditingController();
+  late final Future<bool> _huellaDisponible = context.read<AutorizacionBiometrica>().disponible();
   RegistroSegundoFactor? _registro;
   int _paso = 0;
   bool _cargando = false;
   bool _activado = false;
+  bool _conHuella = false;
   bool _yaActivo = false;
   ApiException? _error;
+
+  int get _clienteId => context.read<SessionController>().sesion!.clienteId;
 
   @override
   void dispose() {
@@ -63,12 +70,35 @@ class _SegundoFactorPageState extends State<SegundoFactorPage> {
     if (!_formulario.currentState!.validate()) {
       return;
     }
+    await _enviarCodigo(_codigo.text.trim());
+  }
+
+  Future<void> _activarConHuella() async {
+    final registro = _registro;
+    if (registro == null) {
+      return;
+    }
+    final biometria = context.read<AutorizacionBiometrica>();
+    final codigo = await biometria.activar(_clienteId, registro.secreto);
+    if (codigo == null) {
+      setState(() => _error = const ApiException(mensaje: 'No se confirmó la huella. Intenta de nuevo.'));
+      return;
+    }
+    _conHuella = true;
+    await _enviarCodigo(codigo);
+    if (!_activado) {
+      await biometria.desactivar(_clienteId);
+      _conHuella = false;
+    }
+  }
+
+  Future<void> _enviarCodigo(String codigo) async {
     setState(() {
       _cargando = true;
       _error = null;
     });
     try {
-      await context.read<CuentaRepository>().activarSegundoFactor(_codigo.text.trim());
+      await context.read<CuentaRepository>().activarSegundoFactor(codigo);
       setState(() => _activado = true);
     } on ApiException catch (e) {
       setState(() => _error = e);
@@ -83,110 +113,128 @@ class _SegundoFactorPageState extends State<SegundoFactorPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Código de seguridad')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [ContenidoCentrado(anchoMaximo: 520, child: _contenido())],
-      ),
+      body: SafeArea(child: ContenidoCentrado(anchoMaximo: 620, child: _contenido())),
     );
   }
 
   Widget _contenido() {
-    final tema = Theme.of(context);
     if (_activado || _yaActivo) {
       return VistaMensaje(
-        icono: Icons.verified_user,
+        icono: _conHuella ? Icons.fingerprint : Icons.verified_user,
         titulo: _activado ? '¡Listo! Tu código de seguridad está activo' : 'Ya tienes activo tu código de seguridad',
-        mensaje: 'Cada vez que pagues, escribe el código de 6 dígitos que muestra tu app autenticadora.',
+        mensaje: _conHuella
+            ? 'Para pagar desde este celular basta con tu huella.'
+            : 'Cada vez que pagues, escribe el código de 6 dígitos que muestra tu app autenticadora.',
       );
     }
     final registro = _registro;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Para autorizar pagos usamos un código que cambia cada 30 segundos. Necesitas una app como '
-          'Google Authenticator o Microsoft Authenticator.',
-          style: tema.textTheme.bodyLarge,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(
+            'Para autorizar pagos usamos un código que cambia cada 30 segundos: con una app como '
+            'Google Authenticator o, en este celular, con tu huella.',
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
-        const SizedBox(height: 8),
-        Stepper(
-          physics: const NeverScrollableScrollPhysics(),
-          currentStep: _paso,
-          onStepTapped: (paso) {
-            if (registro != null && paso > 0) {
-              setState(() => _paso = paso);
-            }
-          },
-          controlsBuilder: (context, detalles) => _controles(detalles.stepIndex),
-          steps: [
-            Step(
-              title: const Text('Genera tu clave'),
-              isActive: true,
-              state: registro == null ? StepState.editing : StepState.complete,
-              content: const Align(
-                alignment: Alignment.centerLeft,
-                child: Text('Se crea una clave única para tu cuenta. Solo se muestra una vez.'),
-              ),
-            ),
-            Step(
-              title: const Text('Agrégala a tu app autenticadora'),
-              isActive: registro != null,
-              state: _paso > 1 ? StepState.complete : StepState.indexed,
-              content: registro == null ? const SizedBox.shrink() : _clave(registro),
-            ),
-            Step(
-              title: const Text('Confirma con un código'),
-              isActive: _paso == 2,
-              content: Form(
-                key: _formulario,
-                child: TextFormField(
-                  controller: _codigo,
-                  decoration: const InputDecoration(
-                    labelText: 'Código de 6 dígitos',
-                    helperText: 'El que muestra tu app en este momento',
-                    counterText: '',
-                  ),
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  validator: Validadores.codigo2fa,
-                  onFieldSubmitted: (_) => _activar(),
+        Expanded(
+          child: Stepper(
+            type: StepperType.horizontal,
+            currentStep: _paso,
+            onStepTapped: (paso) {
+              if (registro != null && paso > 0) {
+                setState(() => _paso = paso);
+              }
+            },
+            controlsBuilder: (context, detalles) => _controles(detalles.stepIndex),
+            steps: [
+              Step(
+                title: Text(_paso == 0 ? 'Genera' : ''),
+                isActive: true,
+                state: registro == null ? StepState.editing : StepState.complete,
+                content: const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Se crea una clave única para tu cuenta. Solo se muestra una vez.'),
                 ),
               ),
-            ),
-          ],
+              Step(
+                title: Text(_paso == 1 ? 'Agrega' : ''),
+                isActive: registro != null,
+                state: _paso > 1 ? StepState.complete : StepState.indexed,
+                content: registro == null ? const SizedBox.shrink() : _clave(registro),
+              ),
+              Step(
+                title: Text(_paso == 2 ? 'Confirma' : ''),
+                isActive: _paso == 2,
+                content: Form(
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  key: _formulario,
+                  child: TextFormField(
+                    controller: _codigo,
+                    decoration: const InputDecoration(
+                      labelText: 'Código de 6 dígitos',
+                      helperText: 'El que muestra tu app en este momento',
+                      counterText: '',
+                    ),
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    autofillHints: const [AutofillHints.oneTimeCode],
+                    validator: Validadores.codigo2fa,
+                    onFieldSubmitted: (_) => _activar(),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 8),
-          Text(_error!.mensajeCompleto, style: TextStyle(color: tema.colorScheme.error)),
-        ],
       ],
     );
   }
 
   Widget _controles(int paso) {
-    final Widget principal = switch (paso) {
-      0 => BotonConCarga(texto: 'Generar código QR', icono: Icons.qr_code, cargando: _cargando, alPresionar: _generar),
-      1 => FilledButton.icon(
-          onPressed: () => setState(() => _paso = 2),
-          icon: const Icon(Icons.arrow_forward),
-          label: const Text('Ya la agregué'),
-        ),
-      _ => BotonConCarga(texto: 'Activar', icono: Icons.check, cargando: _cargando, alPresionar: _activar),
+    final colores = Theme.of(context).colorScheme;
+    final List<Widget> botones = switch (paso) {
+      0 => [
+          BotonConCarga(texto: 'Generar código QR', icono: Icons.qr_code, cargando: _cargando, alPresionar: _generar),
+        ],
+      1 => [
+          FilledButton.icon(
+            onPressed: _cargando ? null : () => setState(() => _paso = 2),
+            icon: const Icon(Icons.arrow_forward),
+            label: const Text('Ya la agregué a mi app'),
+          ),
+          FutureBuilder<bool>(
+            future: _huellaDisponible,
+            builder: (context, foto) => foto.data == true
+                ? OutlinedButton.icon(
+                    onPressed: _cargando ? null : _activarConHuella,
+                    icon: const Icon(Icons.fingerprint),
+                    label: const Text('Usar mi huella en este celular'),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      _ => [
+          BotonConCarga(texto: 'Activar', icono: Icons.check, cargando: _cargando, alPresionar: _activar),
+          TextButton(
+            onPressed: _cargando ? null : () => setState(() => _paso = 1),
+            child: const Text('Ver el código QR'),
+          ),
+        ],
     };
     return Padding(
       padding: const EdgeInsets.only(top: 16),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          principal,
-          if (paso == 2)
-            TextButton(
-              onPressed: _cargando ? null : () => setState(() => _paso = 1),
-              child: const Text('Ver el código QR'),
-            ),
+          Wrap(spacing: 12, runSpacing: 8, children: botones),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!.mensajeCompleto, style: TextStyle(color: colores.error)),
+          ],
         ],
       ),
     );
@@ -197,13 +245,13 @@ class _SegundoFactorPageState extends State<SegundoFactorPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Escanea este código con tu app:'),
+        const Text('Escanea este código con tu app autenticadora:'),
         const SizedBox(height: 12),
         Center(
           child: Container(
             color: Colors.white,
             padding: const EdgeInsets.all(12),
-            child: QrImageView(data: registro.uriOtpauth, size: 220, semanticsLabel: 'Código QR para tu app autenticadora'),
+            child: QrImageView(data: registro.uriOtpauth, size: 200, semanticsLabel: 'Código QR para tu app autenticadora'),
           ),
         ),
         const SizedBox(height: 12),

@@ -10,6 +10,7 @@ consumir **los mismos endpoints**, así que un usuario entra con las mismas cred
 App Flutter / Front web  ──HTTPS + JWT──▶  Backend Spring (este repo)  ──AES + JWT GestoPago──▶  PuntoRed
                                               │  PostgreSQL (clientes, cuentas, pagos, catálogo)
                                               └─ Redis (caché del catálogo y del límite de descargas)
+Backend Spring ──solo código postal──▶ API Copomex
 ```
 
 Las credenciales de PuntoRed (distribuidor, dispositivo, llave AES) **solo viven en el backend**,
@@ -35,6 +36,7 @@ Navegación: `go_router` con `StatefulShellRoute` (barra inferior en teléfono, 
 | Autenticación | `POST /login` | Inicia sesión; devuelve JWT, vigencia y número de cuenta |
 | Registro | `POST /clientes` | Alta del cliente y apertura de su cuenta |
 | Registro | `GET /nacionalidades` | Catálogo para el formulario de alta |
+| Registro | `GET /catalogos/codigos-postales/{cp}` | Estado, municipio, ciudad y colonias vía Copomex |
 | Catálogo | `GET /productos` | Catálogo real de GestoPago (servido desde PostgreSQL/Redis) |
 | Catálogo | `GET /productos/servicios/{id}/logo` | Logotipo del proveedor (PuntoRed `images/gestopago/servicios/{id}.png`) |
 | Catálogo | `GET /productos/servicios/{id}/ayuda-referencia` | Imagen de ayuda de la referencia (PuntoRed `referencias/{id}.jpg`) |
@@ -51,15 +53,20 @@ desde el backend porque PuntoRed no envía encabezados CORS y el front web no po
 
 ## 3. Cómo se cumple cada requerimiento
 
-1. **Autenticación.** Login con correo y contraseña; registro con validación local y del backend.
+1. **Autenticación.** Login con correo y contraseña; registro por pasos con validación local y del backend.
+   El domicilio busca colonias, municipio, ciudad y estado al completar el código postal. Ocupación y
+   empresa se seleccionan de catálogos configurables en la app. CURP/RFC ofrecen una sugerencia de
+   prefijo local; la app no calcula el dígito verificador ni la homoclave, y pide confirmar contra el
+   documento oficial.
    El JWT se guarda en almacenamiento seguro (Keychain/Keystore; en web, cifrado con WebCrypto) y se
    descarta al vencer o cuando el backend responde `NO_AUTENTICADO`. Cerrar sesión borra el token.
 2. **Catálogo.** Proveedores agrupados con logotipo, categoría (`idCatTipoServicio`), descripción
    (`leyenda`) e identificador; búsqueda y filtro por categoría. Solo se muestran productos que se
    pueden pagar (`tipoFront` 1 y 2).
-3. **Referencias.** La app valida el formato, pide capturarla dos veces y la verifica con el backend.
-   El backend usa el producto de consulta (`tipoFront 4`) del mismo servicio, como pide PuntoRed.
-   El botón para continuar **solo aparece con estado `VALIDA`**; si el dato se edita, se vuelve a pedir.
+3. **Referencias.** Solo los productos que las requieren muestran la captura. La app valida el formato
+   y pide confirmarla; solo consulta al proveedor cuando el catálogo publica un producto de consulta
+   (`tipoFront 4`). Los artículos que no requieren referencia continúan sin captura ni verificación.
+   Si se edita una referencia ya verificada, se vuelve a verificar antes de continuar.
 4. **Pago.** Resumen (servicio, referencia, importe, comisión, total, cuenta y saldo), código de
    seguridad, casilla de autorización y diálogo de confirmación. Resultado diferenciado:
    `APLICADO` = exitoso, `RECHAZADO` = rechazado con devolución, el resto = **sin confirmar**.
@@ -67,7 +74,8 @@ desde el backend porque PuntoRed no envía encabezados CORS y el front web no po
    entre reintentos, así que repetir tras un corte de red no cobra dos veces.
 5. **Historial.** Paginado, solo del cliente autenticado (el backend filtra por el token), con logotipo,
    fecha, referencia, importe, folio y estado; el detalle consulta el estado vigente.
-6. **Plataformas.** Material 3, diseño adaptable (formulario en una o dos columnas, rejilla del catálogo
+6. **Plataformas.** Material 3, identidad visual bancaria en azul corporativo y diseño adaptable
+   (formulario en una o dos columnas, rejilla del catálogo
    según el ancho, barra o riel de navegación). Compila para Android, iOS y web.
 7. **Requerimientos técnicos.** GET/POST con JSON, manejo de códigos HTTP (200/202/422/4xx/5xx), validación
    de formularios, excepciones tipadas (`ApiException`), capas separadas y estados de carga/éxito/error.
@@ -77,13 +85,20 @@ desde el backend porque PuntoRed no envía encabezados CORS y el front web no po
 ```bash
 cd app_flutter
 flutter pub get
-flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8091
+flutter run -d chrome
 ```
 
-- `API_BASE_URL` se define al compilar; sin ella se usa `http://localhost:8091`
+- Sin `API_BASE_URL`, la app usa `https://prueba-awp-1.onrender.com`.
+- Para desarrollo local, define `API_BASE_URL` al compilar, por ejemplo:
+  `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8091`
   (`http://10.0.2.2:8091` en el emulador de Android).
 - En el backend, `CORS_ORIGENES` lista los orígenes web permitidos (por omisión `localhost` y
   `127.0.0.1` en cualquier puerto). La app móvil no necesita CORS.
+- Configura `COPOMEX_TOKEN` únicamente en el entorno del backend para habilitar la búsqueda postal
+  ([documentación de Copomex](https://api.copomex.com/documentacion/); el proveedor requiere un token
+  activo y consume créditos por consulta). El backend envía a Copomex solo el código postal consultado
+  y mantiene la respuesta en caché; nunca expone el token a la app. La migración
+  `V8__domicilios_ciudad.sql` agrega la ciudad al domicilio.
 - Para pagar, el cliente debe activar antes su código de seguridad en **Mi cuenta → Código de seguridad**.
 
 ## 5. Pruebas

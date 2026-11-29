@@ -1,22 +1,14 @@
-import 'package:flutter/foundation.dart';
-
 /// La URL del backend se define al compilar: `--dart-define=API_BASE_URL=https://...`.
-/// Sin ella se usa el backend local (en el emulador de Android, localhost es 10.0.2.2).
+/// Sin ella se usa el backend desplegado.
 class AppConfig {
   const AppConfig._();
 
   static const String _definida = String.fromEnvironment('API_BASE_URL');
+  static const String _urlPredeterminada = 'https://prueba-awp-1.onrender.com';
 
   static String get apiBaseUrl {
-    final url = _definida.isNotEmpty ? _definida : _urlLocal;
+    final url = _definida.isNotEmpty ? _definida : _urlPredeterminada;
     return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-  }
-
-  static String get _urlLocal {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8091';
-    }
-    return 'http://localhost:8091';
   }
 
   static const Duration tiempoEspera = Duration(seconds: 30);

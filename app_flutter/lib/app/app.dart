@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/api/api_client.dart';
+import '../core/security/autorizacion_biometrica.dart';
 import '../core/session/session_controller.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/catalogo_repository.dart';
+import '../data/repositories/catalogo_postal_repository.dart';
 import '../data/repositories/cuenta_repository.dart';
 import '../data/repositories/pago_repository.dart';
+import '../data/validacion/validacion_referencia.dart';
 import 'router.dart';
 import 'tema.dart';
 
@@ -40,8 +43,18 @@ class _GestoPagoAppState extends State<GestoPagoApp> {
         ChangeNotifierProvider<SessionController>.value(value: widget.sesion),
         Provider<AuthRepository>(create: (_) => AuthRepository(api)),
         Provider<CatalogoRepository>(create: (_) => CatalogoRepository(api)),
+        Provider<CatalogoPostalRepository>(
+          create: (_) => CatalogoPostalRepository(api),
+        ),
         Provider<PagoRepository>(create: (_) => PagoRepository(api)),
         Provider<CuentaRepository>(create: (_) => CuentaRepository(api)),
+        Provider<ValidacionReferencia>(
+          create: (context) =>
+              ValidacionReferencia(context.read<PagoRepository>()),
+        ),
+        Provider<AutorizacionBiometrica>(
+          create: (_) => AutorizacionBiometrica(),
+        ),
       ],
       child: MaterialApp.router(
         title: 'GestoPago',

@@ -1,0 +1,2 @@
+ALTER TABLE domicilios
+    ADD COLUMN IF NOT EXISTS ciudad TEXT;

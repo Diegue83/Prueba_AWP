@@ -11,6 +11,7 @@ public class DomicilioResponse {
     private String numeroInterior;
     private String colonia;
     private String municipio;
+    private String ciudad;
     private String estado;
     private String codigoPostal;
     private String pais;

@@ -25,6 +25,7 @@ class Producto {
     required this.tipoFront,
     this.tipoReferencia,
     this.leyenda,
+    this.verificablePorProveedor = false,
   });
 
   factory Producto.desdeJson(Map<String, dynamic> json) => Producto(
@@ -50,6 +51,22 @@ class Producto {
   final TipoFront tipoFront;
   final String? tipoReferencia;
   final String? leyenda;
+
+  /// PuntoRed solo verifica referencias de servicios que publican un producto de consulta (tipoFront 4).
+  final bool verificablePorProveedor;
+
+  Producto conVerificacion(bool verificable) => Producto(
+        idProducto: idProducto,
+        producto: producto,
+        idServicio: idServicio,
+        servicio: servicio,
+        idCategoria: idCategoria,
+        precio: precio,
+        tipoFront: tipoFront,
+        tipoReferencia: tipoReferencia,
+        leyenda: leyenda,
+        verificablePorProveedor: verificable,
+      );
 
   static const _categoriasCanjeables = {10, 11};
   static const _referenciaEnTelefono = {'a', 'ab'};
@@ -91,9 +108,16 @@ class Servicio {
       .firstWhere((l) => l != null && l.isNotEmpty, orElse: () => null);
 
   static List<Servicio> agrupar(Iterable<Producto> productos) {
+    final todos = productos.toList();
+    final conConsulta = {
+      for (final p in todos)
+        if (p.tipoFront == TipoFront.consultaReferencia) p.idServicio,
+    };
     final porServicio = <int, List<Producto>>{};
-    for (final producto in productos.where((p) => p.esPagable)) {
-      porServicio.putIfAbsent(producto.idServicio, () => []).add(producto);
+    for (final producto in todos.where((p) => p.esPagable)) {
+      porServicio
+          .putIfAbsent(producto.idServicio, () => [])
+          .add(producto.conVerificacion(conConsulta.contains(producto.idServicio)));
     }
     final servicios = porServicio.entries.map((entrada) {
       final lista = entrada.value..sort((a, b) => a.precio.compareTo(b.precio));
