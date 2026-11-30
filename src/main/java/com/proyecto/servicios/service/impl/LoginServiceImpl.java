@@ -11,6 +11,7 @@ import com.proyecto.servicios.model.onboarding.LoginRequest;
 import com.proyecto.servicios.model.onboarding.LoginResponse;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.LoginRepository;
+import com.proyecto.servicios.repositorys.onboarding.SegundoFactorRepository;
 import com.proyecto.servicios.service.LoginService;
 import com.proyecto.servicios.validation.ClienteValidador;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +32,7 @@ public class LoginServiceImpl implements LoginService {
     private final ClienteValidador validador;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final SegundoFactorRepository segundoFactorRepository;
 
 
     public LoginServiceImpl(ClienteRepository clienteRepository,
@@ -38,7 +40,8 @@ public class LoginServiceImpl implements LoginService {
                             ClienteMapper clienteMapper,
                             ClienteValidador validador,
                             PasswordEncoder passwordEncoder,
-                            TokenService tokenService
+                            TokenService tokenService,
+                            SegundoFactorRepository segundoFactorRepository
     ) {
         this.clienteRepository = clienteRepository;
         this.loginRepository = loginRepository;
@@ -46,6 +49,7 @@ public class LoginServiceImpl implements LoginService {
         this.validador = validador;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.segundoFactorRepository = segundoFactorRepository;
     }
 
     /**
@@ -100,6 +104,9 @@ public class LoginServiceImpl implements LoginService {
         respuesta.setToken(tokenService.generar(cliente.getId()));
         respuesta.setTipoToken("Bearer");
         respuesta.setExpiraEnMinutos(tokenService.getMinutosVigencia());
+        respuesta.setSegundoFactorActivo(segundoFactorRepository.findById(cliente.getId())
+                .map(factor -> factor.isActivo())
+                .orElse(false));
         return respuesta;
     }
 }

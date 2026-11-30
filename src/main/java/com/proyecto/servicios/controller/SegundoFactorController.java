@@ -50,4 +50,30 @@ public class SegundoFactorController {
         respuesta.setMensaje("Segundo factor activado correctamente");
         return ResponseEntity.ok(respuesta);
     }
+
+    @Operation(summary = "Verifica un código TOTP para autorizar una acción sensible")
+    @PostMapping(value = "/verificar", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<GenericResponse> verificar(@Valid @RequestBody CodigoSegundoFactorRequest request) {
+        segundoFactorService.verificar(controlAcceso.obtenerClienteAutenticado(), request.getCodigo());
+        GenericResponse respuesta = new GenericResponse();
+        respuesta.setCodigo(0);
+        respuesta.setMensaje("Código de seguridad verificado");
+        return ResponseEntity.ok(respuesta);
+    }
+
+    @Operation(
+            summary = "Autoriza la huella de este dispositivo",
+            description = "Devuelve el secreto TOTP únicamente después de verificar un código vigente, "
+                    + "para guardarlo en el almacenamiento seguro del dispositivo.")
+    @PostMapping(value = "/secreto-dispositivo", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<GenericResponse> secretoParaDispositivo(
+            @Valid @RequestBody CodigoSegundoFactorRequest request) {
+        String secreto = segundoFactorService.obtenerSecretoParaDispositivo(
+                controlAcceso.obtenerClienteAutenticado(), request.getCodigo());
+        GenericResponse respuesta = new GenericResponse();
+        respuesta.setCodigo(0);
+        respuesta.setMensaje("Dispositivo autorizado");
+        respuesta.setDatos(secreto);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(respuesta);
+    }
 }

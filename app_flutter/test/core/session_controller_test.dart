@@ -37,6 +37,18 @@ void main() {
     controlador.dispose();
   });
 
+  test('al activar 2FA persiste el cambio de estado de la sesión', () async {
+    final almacen = AlmacenEnMemoria()..guardada = sesion(DateTime.now().add(const Duration(minutes: 10)));
+    final controlador = SessionController(almacen: almacen);
+    await controlador.restaurar();
+
+    await controlador.marcarSegundoFactorActivo();
+
+    expect(controlador.sesion?.segundoFactorActivo, isTrue);
+    expect(almacen.guardada?.segundoFactorActivo, isTrue);
+    controlador.dispose();
+  });
+
   test('descarta una sesión vencida', () async {
     final almacen = AlmacenEnMemoria()..guardada = sesion(DateTime.now().subtract(const Duration(minutes: 1)));
     final controlador = SessionController(almacen: almacen);

@@ -58,10 +58,13 @@ class Tema {
         backgroundColor: colores.primary,
         foregroundColor: colores.onPrimary,
         centerTitle: true,
+        toolbarHeight: 64,
         elevation: 0,
-        titleTextStyle: texto.titleLarge?.copyWith(color: colores.onPrimary),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+        scrolledUnderElevation: 0,
+        titleTextStyle: texto.titleLarge?.copyWith(
+          color: colores.onPrimary,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(

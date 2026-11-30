@@ -9,4 +9,6 @@ public interface SegundoFactorService {
     void activar(Integer clienteId, String codigo);
 
     void verificar(Integer clienteId, String codigo);
+
+    String obtenerSecretoParaDispositivo(Integer clienteId, String codigo);
 }

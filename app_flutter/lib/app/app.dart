@@ -11,7 +11,6 @@ import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/catalogo_postal_repository.dart';
 import '../data/repositories/cuenta_repository.dart';
 import '../data/repositories/pago_repository.dart';
-import '../data/validacion/validacion_referencia.dart';
 import 'router.dart';
 import 'tema.dart';
 
@@ -48,10 +47,6 @@ class _GestoPagoAppState extends State<GestoPagoApp> {
         ),
         Provider<PagoRepository>(create: (_) => PagoRepository(api)),
         Provider<CuentaRepository>(create: (_) => CuentaRepository(api)),
-        Provider<ValidacionReferencia>(
-          create: (context) =>
-              ValidacionReferencia(context.read<PagoRepository>()),
-        ),
         Provider<AutorizacionBiometrica>(
           create: (_) => AutorizacionBiometrica(),
         ),

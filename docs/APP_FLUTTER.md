@@ -40,16 +40,15 @@ Navegación: `go_router` con `StatefulShellRoute` (barra inferior en teléfono, 
 | Catálogo | `GET /productos` | Catálogo real de GestoPago (servido desde PostgreSQL/Redis) |
 | Catálogo | `GET /productos/servicios/{id}/logo` | Logotipo del proveedor (PuntoRed `images/gestopago/servicios/{id}.png`) |
 | Catálogo | `GET /productos/servicios/{id}/ayuda-referencia` | Imagen de ayuda de la referencia (PuntoRed `referencias/{id}.jpg`) |
-| Referencias | `POST /pagos/referencias/verificar` | Verifica la referencia con `verifyReference.do` de PuntoRed |
 | Pagos | `POST /pagos` (+ `Idempotency-Key`) | Procesa el pago con `sendTx.do` / `confirmTx.do` |
 | Pagos | `GET /pagos?pagina=&tamano=` | Historial del cliente autenticado |
 | Pagos | `GET /pagos/{id}` | Detalle y estado vigente de una operación propia |
 | Cuenta | `POST /cuentas/saldo` | Saldo disponible |
-| Seguridad | `POST /2fa/registro`, `POST /2fa/activar` | Alta del segundo factor (TOTP) requerido para pagar |
+| Seguridad | `POST /2fa/registro`, `POST /2fa/activar`, `POST /2fa/verificar`, `POST /2fa/secreto-dispositivo` | Alta TOTP y habilitación biométrica con verificación TOTP |
 
-Los cuatro endpoints marcados como nuevos en el backend (verificar referencia, historial, logotipo y
-ayuda de referencia) se agregaron para cubrir los requerimientos 2, 3 y 5. Los logotipos se sirven
-desde el backend porque PuntoRed no envía encabezados CORS y el front web no podría descargarlos.
+Los endpoints de historial, logotipo y ayuda de referencia se agregaron para cubrir los requerimientos
+2, 3 y 5. Los logotipos se sirven desde el backend porque PuntoRed no envía encabezados CORS y el front
+web no podría descargarlos.
 
 ## 3. Cómo se cumple cada requerimiento
 
@@ -58,15 +57,18 @@ desde el backend porque PuntoRed no envía encabezados CORS y el front web no po
    empresa se seleccionan de catálogos configurables en la app. CURP/RFC ofrecen una sugerencia de
    prefijo local; la app no calcula el dígito verificador ni la homoclave, y pide confirmar contra el
    documento oficial.
-   El JWT se guarda en almacenamiento seguro (Keychain/Keystore; en web, cifrado con WebCrypto) y se
-   descarta al vencer o cuando el backend responde `NO_AUTENTICADO`. Cerrar sesión borra el token.
-2. **Catálogo.** Proveedores agrupados con logotipo, categoría (`idCatTipoServicio`), descripción
-   (`leyenda`) e identificador; búsqueda y filtro por categoría. Solo se muestran productos que se
-   pueden pagar (`tipoFront` 1 y 2).
+   En el APK de Android, el JWT se guarda en almacenamiento seguro; en web, iOS y escritorio solo se
+   conserva en memoria. Se descarta al vencer o cuando el backend responde `NO_AUTENTICADO`. Cerrar
+   sesión borra el token.
+2. **Catálogo.** La búsqueda precede a dos selectores encadenados: tipo de servicio y, según la
+   categoría elegida, compañía. Los tipos generales se derivan de una clasificación de
+   `idCatTipoServicio`, no de cada nombre del campo `servicio`. La compañía agrupa nombres que
+   representan variantes de una misma marca (por ejemplo, Telcel Datos y Telcel Pospago), y las
+   tarjetas conservan los productos e identificadores originales que se pueden pagar
+   (`tipoFront` 1 y 2).
 3. **Referencias.** Solo los productos que las requieren muestran la captura. La app valida el formato
-   y pide confirmarla; solo consulta al proveedor cuando el catálogo publica un producto de consulta
-   (`tipoFront 4`). Los artículos que no requieren referencia continúan sin captura ni verificación.
-   Si se edita una referencia ya verificada, se vuelve a verificar antes de continuar.
+   y pide confirmar el dato; no realiza una consulta previa al proveedor. La referencia se envía al
+   procesar el pago. Los artículos que no la requieren continúan sin captura.
 4. **Pago.** Resumen (servicio, referencia, importe, comisión, total, cuenta y saldo), código de
    seguridad, casilla de autorización y diálogo de confirmación. Resultado diferenciado:
    `APLICADO` = exitoso, `RECHAZADO` = rechazado con devolución, el resto = **sin confirmar**.
@@ -74,10 +76,13 @@ desde el backend porque PuntoRed no envía encabezados CORS y el front web no po
    entre reintentos, así que repetir tras un corte de red no cobra dos veces.
 5. **Historial.** Paginado, solo del cliente autenticado (el backend filtra por el token), con logotipo,
    fecha, referencia, importe, folio y estado; el detalle consulta el estado vigente.
-6. **Plataformas.** Material 3, identidad visual bancaria en azul corporativo y diseño adaptable
+6. **Seguridad.** Si la cuenta aún no tiene 2FA, después del login la app exige configurar
+   Google Authenticator antes de continuar. La huella puede activarse después desde Mi cuenta, previa
+   validación de un código TOTP.
+7. **Plataformas.** Material 3, identidad visual bancaria en azul corporativo y diseño adaptable
    (formulario en una o dos columnas, rejilla del catálogo
    según el ancho, barra o riel de navegación). Compila para Android, iOS y web.
-7. **Requerimientos técnicos.** GET/POST con JSON, manejo de códigos HTTP (200/202/422/4xx/5xx), validación
+8. **Requerimientos técnicos.** GET/POST con JSON, manejo de códigos HTTP (200/202/422/4xx/5xx), validación
    de formularios, excepciones tipadas (`ApiException`), capas separadas y estados de carga/éxito/error.
 
 ## 4. Configuración y ejecución
@@ -104,7 +109,8 @@ flutter run -d chrome
 ## 5. Pruebas
 
 - `flutter test`: modelos y reglas de captura, validaciones, cliente HTTP (sobre, errores, 422, sesión
-  expirada, sin red), sesión (restaurar, vencer) y pantallas (login, bloqueo del pago hasta verificar).
+  expirada, sin red), sesión (restaurar, vencer y persistencia limitada a Android), y pantallas
+  (login, validación por campo, catálogo y captura de datos de pago).
 - Backend (`./gradlew test`): verificación de referencias, historial, proxy de imágenes, CORS y endpoints HTTP.
 
 Escenarios funcionales obligatorios (con el backend desplegado y el catálogo disponible):
@@ -113,7 +119,7 @@ Escenarios funcionales obligatorios (con el backend desplegado y el catálogo di
 |---|---|
 | Inicio de sesión web y móvil con el mismo usuario | Pantalla de login |
 | Catálogo con logotipos | Servicios |
-| Referencia correcta / incorrecta | Datos del pago → Verificar referencia |
+| Referencia correcta / incorrecta | Datos del pago → Validación de formato |
 | Confirmación y resultado del pago | Confirma tu pago → Resultado |
 | Historial y detalle desde ambas plataformas | Historial |
 

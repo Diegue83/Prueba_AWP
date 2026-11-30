@@ -2,6 +2,7 @@ package com.proyecto.servicios.service;
 
 import com.proyecto.servicios.entity.onboarding.Cliente;
 import com.proyecto.servicios.entity.onboarding.Login;
+import com.proyecto.servicios.entity.onboarding.SegundoFactor;
 import com.proyecto.servicios.exception.ClienteInactivoException;
 import com.proyecto.servicios.exception.ContrasenaIncorrectaException;
 import com.proyecto.servicios.exception.CorreoNoEncontradoException;
@@ -12,6 +13,7 @@ import com.proyecto.servicios.model.onboarding.LoginRequest;
 import com.proyecto.servicios.model.onboarding.LoginResponse;
 import com.proyecto.servicios.repositorys.onboarding.ClienteRepository;
 import com.proyecto.servicios.repositorys.onboarding.LoginRepository;
+import com.proyecto.servicios.repositorys.onboarding.SegundoFactorRepository;
 import com.proyecto.servicios.service.impl.LoginServiceImpl;
 import com.proyecto.servicios.security.TokenService;
 import com.proyecto.servicios.validation.ClienteValidador;
@@ -45,6 +47,8 @@ class LoginServiceImplTest {
     private LoginRepository loginRepository;
     @Mock
     private TokenService tokenService;
+    @Mock
+    private SegundoFactorRepository segundoFactorRepository;
 
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(4);
     private LoginServiceImpl servicio;
@@ -52,7 +56,7 @@ class LoginServiceImplTest {
     @BeforeEach
     void preparar() {
         servicio = new LoginServiceImpl(clienteRepository, loginRepository, new ClienteMapper(), new ClienteValidador(),
-                passwordEncoder, tokenService);
+                passwordEncoder, tokenService, segundoFactorRepository);
     }
 
     @Test
@@ -67,7 +71,21 @@ class LoginServiceImplTest {
         assertThat(respuesta.getNombreCompleto()).isEqualTo("Zayda Vargas Vargas");
         assertThat(respuesta.getNumeroCuenta()).isEqualTo(NUMERO_CUENTA);
         assertThat(respuesta.getUltimoAcceso()).isEqualTo(LocalDate.now());
+        assertThat(respuesta.isSegundoFactorActivo()).isFalse();
         verify(loginRepository).save(any(Login.class));
+    }
+
+    @Test
+    void inicioDeSesionIndicaSegundoFactorActivo() {
+        when(clienteRepository.buscarPorCorreo(CORREO)).thenReturn(Optional.of(clienteRegistrado()));
+        SegundoFactor factor = org.mockito.Mockito.mock(SegundoFactor.class);
+        when(factor.isActivo()).thenReturn(true);
+        when(segundoFactorRepository.findById(any())).thenReturn(Optional.of(factor));
+
+        GenericResponse envelope = servicio.iniciarSesion(solicitud(CORREO, CONTRASENA));
+        LoginResponse respuesta = (LoginResponse) envelope.getDatos();
+
+        assertThat(respuesta.isSegundoFactorActivo()).isTrue();
     }
 
     @Test

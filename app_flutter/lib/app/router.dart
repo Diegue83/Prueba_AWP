@@ -50,6 +50,9 @@ GoRouter crearRouter(SessionController sesion) {
       if (!sesion.autenticado) {
         return publica ? null : Rutas.login;
       }
+      if (sesion.sesion?.segundoFactorActivo != true) {
+        return estado.matchedLocation == Rutas.segundoFactor ? null : Rutas.segundoFactor;
+      }
       return publica ? Rutas.catalogo : null;
     },
     routes: [
@@ -94,13 +97,11 @@ GoRouter crearRouter(SessionController sesion) {
             GoRoute(
               path: Rutas.cuenta,
               builder: (_, _) => const CuentaPage(),
-              routes: [
-                GoRoute(path: 'segundo-factor', builder: (_, _) => const SegundoFactorPage()),
-              ],
             ),
           ]),
         ],
       ),
+      GoRoute(path: Rutas.segundoFactor, builder: (_, _) => const SegundoFactorPage()),
       GoRoute(
         path: Rutas.referencia,
         redirect: (_, estado) => estado.extra is Producto ? null : Rutas.catalogo,

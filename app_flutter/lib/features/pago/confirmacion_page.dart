@@ -43,7 +43,10 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
 
   static String _generarClave() {
     final aleatorio = Random.secure();
-    return List.generate(32, (_) => aleatorio.nextInt(16).toRadixString(16)).join();
+    return List.generate(
+      32,
+      (_) => aleatorio.nextInt(16).toRadixString(16),
+    ).join();
   }
 
   Future<Saldo> _consultarSaldo() {
@@ -81,8 +84,14 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
           '${_flujo.producto.servicio}${_flujo.referencia == null ? '' : ' (${_flujo.referencia})'}.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Pagar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Pagar'),
+          ),
         ],
       ),
     );
@@ -92,13 +101,19 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
 
     final sesion = context.read<SessionController>().sesion!;
     final codigo = conHuella
-        ? await context.read<AutorizacionBiometrica>().codigoParaPagar(sesion.clienteId)
+        ? await context.read<AutorizacionBiometrica>().codigoParaPagar(
+            sesion.clienteId,
+          )
         : _codigo.text.trim();
     if (!mounted) {
       return;
     }
     if (codigo == null) {
-      setState(() => _error = const ApiException(mensaje: 'No se confirmó la huella; el pago no se envió.'));
+      setState(
+        () => _error = const ApiException(
+          mensaje: 'No se confirmó la huella; el pago no se envió.',
+        ),
+      );
       return;
     }
     final solicitud = SolicitudPago(
@@ -110,7 +125,10 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
     );
     setState(() => _pagando = true);
     try {
-      final pago = await context.read<PagoRepository>().pagar(solicitud, _claveIdempotencia);
+      final pago = await context.read<PagoRepository>().pagar(
+        solicitud,
+        _claveIdempotencia,
+      );
       if (mounted) {
         context.pushReplacement(Rutas.resultado, extra: pago);
       }
@@ -120,7 +138,10 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
       }
       switch (e.clave) {
         case 'CODIGO_2FA_INVALIDO':
-          setState(() => _errorCodigo = 'El código no es correcto o ya se usó. Espera el siguiente.');
+          setState(
+            () => _errorCodigo =
+                'El código no es correcto o ya se usó. Espera el siguiente.',
+          );
         case '2FA_NO_CONFIGURADO':
           await _pedirConfigurarSegundoFactor();
         default:
@@ -144,8 +165,14 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
           'Actívala una sola vez desde Mi cuenta.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ahora no')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Activar')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Ahora no'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Activar'),
+          ),
         ],
       ),
     );
@@ -164,7 +191,7 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
         body: Stack(
           children: [
             Form(
-              autovalidateMode: AutovalidateMode.onUserInteraction,
+              autovalidateMode: AutovalidateMode.onUnfocus,
               key: _formulario,
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -173,14 +200,22 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _Resumen(flujo: _flujo, numeroCuenta: sesion?.numeroCuenta, saldo: _saldo),
+                        _Resumen(
+                          flujo: _flujo,
+                          numeroCuenta: sesion?.numeroCuenta,
+                          saldo: _saldo,
+                        ),
                         const SizedBox(height: 8),
                         CheckboxListTile(
                           value: _aceptado,
-                          onChanged: _pagando ? null : (v) => setState(() => _aceptado = v ?? false),
+                          onChanged: _pagando
+                              ? null
+                              : (v) => setState(() => _aceptado = v ?? false),
                           controlAffinity: ListTileControlAffinity.leading,
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Revisé los datos y autorizo el cargo a mi cuenta'),
+                          title: const Text(
+                            'Revisé los datos y autorizo el cargo a mi cuenta',
+                          ),
                         ),
                         FutureBuilder<bool>(
                           future: _huellaActiva,
@@ -188,9 +223,13 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                               ? Padding(
                                   padding: const EdgeInsets.only(bottom: 16),
                                   child: FilledButton.icon(
-                                    onPressed: _aceptado && !_pagando ? () => _pagar(conHuella: true) : null,
+                                    onPressed: _aceptado && !_pagando
+                                        ? () => _pagar(conHuella: true)
+                                        : null,
                                     icon: const Icon(Icons.fingerprint),
-                                    label: Text('Pagar ${Formato.moneda(_flujo.total)} con huella'),
+                                    label: Text(
+                                      'Pagar ${Formato.moneda(_flujo.total)} con huella',
+                                    ),
                                   ),
                                 )
                               : const SizedBox.shrink(),
@@ -209,7 +248,9 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                           keyboardType: TextInputType.number,
                           maxLength: 6,
                           autofillHints: const [AutofillHints.oneTimeCode],
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
                           validator: Validadores.codigo2fa,
                         ),
                         if (_error != null) ...[
@@ -243,9 +284,14 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                       children: [
                         const CircularProgressIndicator(),
                         const SizedBox(height: 16),
-                        Text('Procesando tu pago…', style: Theme.of(context).textTheme.titleMedium),
+                        Text(
+                          'Procesando tu pago…',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                         const SizedBox(height: 4),
-                        const Text('Puede tardar hasta un minuto. No cierres la app.'),
+                        const Text(
+                          'Puede tardar hasta un minuto. No cierres la app.',
+                        ),
                       ],
                     ),
                   ),
@@ -259,7 +305,11 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
 }
 
 class _Resumen extends StatelessWidget {
-  const _Resumen({required this.flujo, required this.numeroCuenta, required this.saldo});
+  const _Resumen({
+    required this.flujo,
+    required this.numeroCuenta,
+    required this.saldo,
+  });
 
   final FlujoPago flujo;
   final String? numeroCuenta;
@@ -277,13 +327,20 @@ class _Resumen extends StatelessWidget {
           children: [
             Row(
               children: [
-                LogoServicio(idServicio: producto.idServicio, nombre: producto.servicio, tamano: 56),
+                LogoServicio(
+                  idServicio: producto.idServicio,
+                  nombre: producto.servicio,
+                  tamano: 56,
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(producto.servicio, style: tema.textTheme.titleMedium),
+                      Text(
+                        producto.servicio,
+                        style: tema.textTheme.titleMedium,
+                      ),
                       Text(producto.producto, style: tema.textTheme.bodyMedium),
                     ],
                   ),
@@ -292,13 +349,19 @@ class _Resumen extends StatelessWidget {
             ),
             const Divider(height: 32),
             if (flujo.referencia != null)
-              _Fila(producto.pideTelefono ? 'Teléfono' : 'Referencia', flujo.referencia!, destacado: true),
-            if (flujo.verificacion?.mensaje.isNotEmpty ?? false)
-              _Fila('Verificación', flujo.verificacion!.mensaje),
+              _Fila(
+                producto.pideTelefono ? 'Teléfono' : 'Referencia',
+                flujo.referencia!,
+                destacado: true,
+              ),
             _Fila('Importe', Formato.moneda(flujo.monto)),
             _Fila('Comisión', Formato.moneda(flujo.comision)),
             const Divider(height: 24),
-            _Fila('Total a cargar', Formato.moneda(flujo.total), destacado: true),
+            _Fila(
+              'Total a cargar',
+              Formato.moneda(flujo.total),
+              destacado: true,
+            ),
             _Fila('Cuenta de cargo', Formato.enmascarar(numeroCuenta)),
             FutureBuilder<Saldo>(
               future: saldo,
@@ -307,7 +370,11 @@ class _Resumen extends StatelessWidget {
                 final insuficiente = valor != null && valor < flujo.total;
                 return _Fila(
                   'Saldo disponible',
-                  foto.hasError ? 'No disponible' : (valor == null ? 'Consultando…' : Formato.moneda(valor)),
+                  foto.hasError
+                      ? 'No disponible'
+                      : (valor == null
+                            ? 'Consultando…'
+                            : Formato.moneda(valor)),
                   color: insuficiente ? tema.colorScheme.error : null,
                 );
               },
@@ -330,16 +397,29 @@ class _Fila extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final estilo = destacado ? tema.textTheme.titleMedium : tema.textTheme.bodyMedium;
+    final estilo = destacado
+        ? tema.textTheme.titleMedium
+        : tema.textTheme.bodyMedium;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Text(etiqueta, style: tema.textTheme.bodyMedium?.copyWith(color: tema.colorScheme.onSurfaceVariant))),
+          Expanded(
+            child: Text(
+              etiqueta,
+              style: tema.textTheme.bodyMedium?.copyWith(
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
           const SizedBox(width: 16),
           Flexible(
-            child: Text(valor, textAlign: TextAlign.end, style: estilo?.copyWith(color: color)),
+            child: Text(
+              valor,
+              textAlign: TextAlign.end,
+              style: estilo?.copyWith(color: color),
+            ),
           ),
         ],
       ),
@@ -355,11 +435,14 @@ class _ErrorPago extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
-    final sinRespuesta = error.sinRespuestaDelServidor || error.clave == 'TIMEOUT_GESTOPAGO';
-    final titulo = sinRespuesta ? 'No sabemos si el pago se aplicó' : 'No se pudo realizar el pago';
+    final sinRespuesta =
+        error.sinRespuestaDelServidor || error.clave == 'TIMEOUT_GESTOPAGO';
+    final titulo = sinRespuesta
+        ? 'No sabemos si el pago se aplicó'
+        : 'No se pudo realizar el pago';
     final detalle = sinRespuesta
         ? 'No recibimos respuesta a tiempo. Antes de intentarlo de nuevo revisa tu historial: '
-            'si reintentas desde aquí se usa la misma operación y no se cobra dos veces.'
+              'si reintentas desde aquí se usa la misma operación y no se cobra dos veces.'
         : error.mensajeCompleto;
     return Container(
       padding: const EdgeInsets.all(16),

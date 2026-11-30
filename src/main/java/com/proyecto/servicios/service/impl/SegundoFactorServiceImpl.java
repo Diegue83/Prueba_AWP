@@ -95,6 +95,16 @@ public class SegundoFactorServiceImpl implements SegundoFactorService {
         factor.registrarExito(validarCodigo(factor, codigo));
     }
 
+    @Override
+    @Transactional(noRollbackFor = {SegundoFactorInvalidoException.class, SegundoFactorBloqueadoException.class})
+    public String obtenerSecretoParaDispositivo(Integer clienteId, String codigo) {
+        SegundoFactor factor = segundoFactorRepository.bloquearPorCliente(clienteId)
+                .filter(SegundoFactor::isActivo)
+                .orElseThrow(SegundoFactorNoConfiguradoException::new);
+        factor.registrarExito(validarCodigo(factor, codigo));
+        return totp.aBase32(cifrado.descifrar(factor.getSecretoCifrado()));
+    }
+
     private long validarCodigo(SegundoFactor factor, String codigo) {
         LocalDateTime ahora = LocalDateTime.now(ZoneId.systemDefault());
         if (factor.estaBloqueado(ahora)) {

@@ -17,4 +17,5 @@ public class LoginResponse {
     private String token;
     private String tipoToken;
     private Long expiraEnMinutos;
+    private boolean segundoFactorActivo;
 }

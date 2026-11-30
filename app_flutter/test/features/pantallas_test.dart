@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:gestopago_app/app/router.dart';
 import 'package:gestopago_app/core/session/session_controller.dart';
+import 'package:gestopago_app/data/models/sesion.dart';
 import 'package:gestopago_app/data/models/producto.dart';
-import 'package:gestopago_app/data/models/referencia.dart';
-import 'package:gestopago_app/data/repositories/pago_repository.dart';
-import 'package:gestopago_app/data/validacion/validacion_referencia.dart';
+import 'package:gestopago_app/data/repositories/auth_repository.dart';
 import 'package:gestopago_app/features/auth/login_page.dart';
+import 'package:gestopago_app/features/cuenta/segundo_factor_page.dart';
+import 'package:gestopago_app/features/pago/flujo_pago.dart';
 import 'package:gestopago_app/features/pago/referencia_page.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:mocktail/mocktail.dart';
@@ -14,12 +17,11 @@ import 'package:provider/provider.dart';
 import '../core/session_controller_test.dart';
 import '../data/modelos_test.dart';
 
-class PagoRepositoryFalso extends Mock implements PagoRepository {}
+class AuthRepositoryFalso extends Mock implements AuthRepository {}
 
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('es_MX');
-    registerFallbackValue(Producto.desdeJson(productoJson()));
   });
 
   testWidgets('el login valida los campos antes de llamar al backend', (
@@ -41,22 +43,81 @@ void main() {
     sesion.dispose();
   });
 
+  testWidgets('el login redirige a activar 2FA antes de permitir usar la app', (
+    tester,
+  ) async {
+    final auth = AuthRepositoryFalso();
+    when(
+      () => auth.iniciarSesion(
+        correo: any(named: 'correo'),
+        contrasena: any(named: 'contrasena'),
+      ),
+    ).thenAnswer(
+      (_) async => Sesion(
+        clienteId: 7,
+        nombreCompleto: 'Zayda Vargas',
+        correo: 'zayda@correo.com',
+        numeroCuenta: '1000000001',
+        token: 'jwt',
+        expiraEn: DateTime.now().add(const Duration(minutes: 30)),
+        segundoFactorActivo: false,
+      ),
+    );
+    final sesion = SessionController(almacen: AlmacenEnMemoria())..auth = auth;
+    await sesion.iniciarSesion(
+      correo: 'zayda@correo.com',
+      contrasena: 'Segura123',
+    );
+    final router = crearRouter(sesion);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: sesion,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SegundoFactorPage), findsOneWidget);
+    expect(
+      find.text(
+        'Antes de continuar, activa el código de seguridad para autorizar pagos. '
+        'Escanea el QR con Google Authenticator u otra app compatible.',
+      ),
+      findsOneWidget,
+    );
+    router.dispose();
+    sesion.dispose();
+  });
+
   group('referencia', () {
     final producto = Producto.desdeJson(
       productoJson(tipoFront: 2, tipoReferencia: 'b', precio: 8),
-    ).conVerificacion(true);
-    late PagoRepositoryFalso repositorio;
+    );
 
-    Future<void> abrir(WidgetTester tester) async {
+    Future<void> abrir(WidgetTester tester, {Producto? articulo}) async {
       tester.view.physicalSize = const Size(900, 1800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
-        Provider<ValidacionReferencia>.value(
-          value: ValidacionReferencia(repositorio),
-          child: MaterialApp(home: ReferenciaPage(producto: producto)),
-        ),
+      final router = GoRouter(
+        initialLocation: Rutas.referencia,
+        routes: [
+          GoRoute(
+            path: Rutas.referencia,
+            builder: (_, _) => ReferenciaPage(producto: articulo ?? producto),
+          ),
+          GoRoute(
+            path: Rutas.confirmar,
+            builder: (_, state) => Scaffold(
+              body: Text(
+                (state.extra as FlujoPago).referencia ?? 'sin referencia',
+              ),
+            ),
+          ),
+        ],
       );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
     }
 
     Future<void> capturar(WidgetTester tester, String referencia) async {
@@ -72,72 +133,46 @@ void main() {
         find.widgetWithText(TextFormField, 'Importe a pagar'),
         '250',
       );
-      await tester.tap(find.text('Verificar referencia'));
+      await tester.tap(find.text('Revisar y confirmar'));
       await tester.pumpAndSettle();
     }
 
-    setUp(() => repositorio = PagoRepositoryFalso());
-
-    testWidgets('una referencia rechazada no permite continuar', (
+    testWidgets('al perder foco solo muestra el error del campo visitado', (
       tester,
     ) async {
-      when(() => repositorio.verificarReferencia(any(), any())).thenAnswer(
-        (_) async => const ReferenciaVerificada(
-          estado: EstadoReferencia.invalida,
-          referencia: 'ABC-0000',
-          mensaje: 'Referencia Invalida',
-          idServicio: 10,
-          idProducto: 1,
-        ),
-      );
       await abrir(tester);
 
-      await capturar(tester, 'abc-0000');
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Referencia del recibo'),
+        'ab',
+      );
+      await tester.tap(
+        find.widgetWithText(TextFormField, 'Confirma la referencia'),
+      );
+      await tester.pumpAndSettle();
 
-      verify(
-        () => repositorio.verificarReferencia(any(), 'ABC-0000'),
-      ).called(1);
-      expect(find.text('El proveedor rechazó la referencia'), findsOneWidget);
-      expect(find.text('Revisar y confirmar'), findsNothing);
-      expect(find.text('Verificar referencia'), findsOneWidget);
+      expect(
+        find.text('Entre 4 y 40 caracteres: letras, números y guiones'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Escribe un importe válido, con máximo dos decimales'),
+        findsNothing,
+      );
     });
 
-    testWidgets(
-      'una referencia válida habilita continuar y si se edita vuelve a pedir verificación',
-      (tester) async {
-        when(() => repositorio.verificarReferencia(any(), any())).thenAnswer(
-          (_) async => const ReferenciaVerificada(
-            estado: EstadoReferencia.valida,
-            referencia: 'ABC-1234',
-            mensaje: 'Referencia Valida',
-            idServicio: 10,
-            idProducto: 1,
-            saldo: 250,
-          ),
-        );
-        await abrir(tester);
+    testWidgets('una referencia válida continúa sin verificación previa', (
+      tester,
+    ) async {
+      await abrir(tester);
 
-        await capturar(tester, 'ABC-1234');
+      await capturar(tester, 'abc-1234');
 
-        expect(
-          find.text('Referencia verificada con el proveedor'),
-          findsOneWidget,
-        );
-        expect(find.text('Adeudo pendiente: \$250.00'), findsOneWidget);
-        expect(find.text('Revisar y confirmar'), findsOneWidget);
+      expect(find.text('ABC-1234'), findsOneWidget);
+      expect(find.text('Verificar referencia'), findsNothing);
+    });
 
-        await tester.enterText(
-          find.widgetWithText(TextFormField, 'Referencia del recibo'),
-          'ABC-9999',
-        );
-        await tester.pump();
-
-        expect(find.text('Revisar y confirmar'), findsNothing);
-        expect(find.text('Verificar referencia'), findsOneWidget);
-      },
-    );
-
-    testWidgets('el formato se valida antes de consultar al proveedor', (
+    testWidgets('el formato inválido sigue bloqueando el avance', (
       tester,
     ) async {
       await abrir(tester);
@@ -148,33 +183,22 @@ void main() {
         find.text('Entre 4 y 40 caracteres: letras, números y guiones'),
         findsOneWidget,
       );
-      verifyNever(() => repositorio.verificarReferencia(any(), any()));
+      expect(find.text('Verificar referencia'), findsNothing);
     });
 
-    testWidgets(
-      'un artículo que no requiere referencia omite captura y verificación',
-      (tester) async {
-        tester.view.physicalSize = const Size(900, 1800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final canjeable = Producto.desdeJson(productoJson(categoria: 10));
-        await tester.pumpWidget(
-          Provider<ValidacionReferencia>.value(
-            value: ValidacionReferencia(repositorio),
-            child: MaterialApp(home: ReferenciaPage(producto: canjeable)),
-          ),
-        );
-        await tester.pumpAndSettle();
+    testWidgets('artículos sin referencia continúan con referencia nula', (
+      tester,
+    ) async {
+      final canjeable = Producto.desdeJson(productoJson(categoria: 10));
+      await abrir(tester, articulo: canjeable);
 
-        expect(
-          find.text('Este artículo no requiere referencia'),
-          findsOneWidget,
-        );
-        expect(find.text('Referencia del recibo'), findsNothing);
-        expect(find.text('Verificar referencia'), findsNothing);
-        expect(find.text('Revisar y confirmar'), findsOneWidget);
-        verifyNever(() => repositorio.verificarReferencia(any(), any()));
-      },
-    );
+      expect(find.text('Este artículo no requiere referencia'), findsOneWidget);
+      expect(find.text('Referencia del recibo'), findsNothing);
+
+      await tester.tap(find.text('Revisar y confirmar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('sin referencia'), findsOneWidget);
+    });
   });
 }

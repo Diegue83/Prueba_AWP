@@ -1,3 +1,5 @@
+import 'clasificacion_catalogo.dart';
+
 /// Tipo de captura que pide PuntoRed para el producto (`tipoFront`).
 enum TipoFront {
   recarga(1),
@@ -9,8 +11,10 @@ enum TipoFront {
 
   final int valor;
 
-  static TipoFront de(int? valor) =>
-      TipoFront.values.firstWhere((t) => t.valor == valor, orElse: () => TipoFront.otro);
+  static TipoFront de(int? valor) => TipoFront.values.firstWhere(
+    (t) => t.valor == valor,
+    orElse: () => TipoFront.otro,
+  );
 }
 
 /// Un producto del catálogo de GestoPago (`GET /productos`).
@@ -25,20 +29,19 @@ class Producto {
     required this.tipoFront,
     this.tipoReferencia,
     this.leyenda,
-    this.verificablePorProveedor = false,
   });
 
   factory Producto.desdeJson(Map<String, dynamic> json) => Producto(
-        idProducto: (json['idProducto'] as num).toInt(),
-        producto: (json['producto'] as String? ?? '').trim(),
-        idServicio: (json['idServicio'] as num).toInt(),
-        servicio: (json['servicio'] as String? ?? '').trim(),
-        idCategoria: (json['idCatTipoServicio'] as num?)?.toInt() ?? 0,
-        precio: (json['precio'] as num?)?.toDouble() ?? 0,
-        tipoFront: TipoFront.de((json['tipoFront'] as num?)?.toInt()),
-        tipoReferencia: json['tipoReferencia'] as String?,
-        leyenda: (json['leyenda'] as String?)?.trim(),
-      );
+    idProducto: (json['idProducto'] as num).toInt(),
+    producto: (json['producto'] as String? ?? '').trim(),
+    idServicio: (json['idServicio'] as num).toInt(),
+    servicio: (json['servicio'] as String? ?? '').trim(),
+    idCategoria: (json['idCatTipoServicio'] as num?)?.toInt() ?? 0,
+    precio: (json['precio'] as num?)?.toDouble() ?? 0,
+    tipoFront: TipoFront.de((json['tipoFront'] as num?)?.toInt()),
+    tipoReferencia: json['tipoReferencia'] as String?,
+    leyenda: (json['leyenda'] as String?)?.trim(),
+  );
 
   final int idProducto;
   final String producto;
@@ -52,26 +55,11 @@ class Producto {
   final String? tipoReferencia;
   final String? leyenda;
 
-  /// PuntoRed solo verifica referencias de servicios que publican un producto de consulta (tipoFront 4).
-  final bool verificablePorProveedor;
-
-  Producto conVerificacion(bool verificable) => Producto(
-        idProducto: idProducto,
-        producto: producto,
-        idServicio: idServicio,
-        servicio: servicio,
-        idCategoria: idCategoria,
-        precio: precio,
-        tipoFront: tipoFront,
-        tipoReferencia: tipoReferencia,
-        leyenda: leyenda,
-        verificablePorProveedor: verificable,
-      );
-
   static const _categoriasCanjeables = {10, 11};
   static const _referenciaEnTelefono = {'a', 'ab'};
 
-  bool get esPagable => tipoFront == TipoFront.recarga || tipoFront == TipoFront.pagoServicio;
+  bool get esPagable =>
+      tipoFront == TipoFront.recarga || tipoFront == TipoFront.pagoServicio;
 
   bool get esRecarga => tipoFront == TipoFront.recarga;
 
@@ -81,7 +69,8 @@ class Producto {
   bool get requiereReferencia => !esCanjeable;
 
   /// En recargas con tipoReferencia "a"/"ab" el dato capturado es un teléfono de 10 dígitos.
-  bool get pideTelefono => esRecarga && _referenciaEnTelefono.contains(tipoReferencia);
+  bool get pideTelefono =>
+      esRecarga && _referenciaEnTelefono.contains(tipoReferencia);
 
   /// En recargas el monto es el precio del catálogo; en pagos de servicio lo indica el recibo.
   bool get tieneMontoFijo => esRecarga;
@@ -89,46 +78,58 @@ class Producto {
   double get comision => tipoFront == TipoFront.pagoServicio ? precio : 0;
 }
 
-/// Agrupa los productos de un mismo proveedor para mostrarlo una sola vez en el catálogo.
+/// Un servicio de PuntoRed (`idServicio`) con sus productos. Cada uno es una tarjeta del catálogo;
+/// [compania] y [tipo] solo sirven para filtrar.
 class Servicio {
   const Servicio({
     required this.idServicio,
     required this.nombre,
     required this.idCategoria,
     required this.productos,
-  });
+    String? compania,
+  }) : _compania = compania;
 
   final int idServicio;
   final String nombre;
   final int idCategoria;
   final List<Producto> productos;
+  final String? _compania;
+
+  /// Proveedor real del servicio: "Telcel Datos" y "Telcel Pospago" pertenecen a "Telcel".
+  String get compania => _compania ?? Companias.base(nombre);
+
+  TipoServicio get tipo => TipoServicio.clasificar(idCategoria: idCategoria, servicio: nombre);
 
   String? get descripcion => productos
       .map((p) => p.leyenda)
       .firstWhere((l) => l != null && l.isNotEmpty, orElse: () => null);
 
   static List<Servicio> agrupar(Iterable<Producto> productos) {
-    final todos = productos.toList();
-    final conConsulta = {
-      for (final p in todos)
-        if (p.tipoFront == TipoFront.consultaReferencia) p.idServicio,
-    };
     final porServicio = <int, List<Producto>>{};
-    for (final producto in todos.where((p) => p.esPagable)) {
-      porServicio
-          .putIfAbsent(producto.idServicio, () => [])
-          .add(producto.conVerificacion(conConsulta.contains(producto.idServicio)));
+    for (final producto in productos.where((p) => p.esPagable)) {
+      porServicio.putIfAbsent(producto.idServicio, () => []).add(producto);
     }
+    final companias = Companias.asignar({
+      for (final entrada in porServicio.entries) entrada.key: entrada.value.first.servicio,
+    });
     final servicios = porServicio.entries.map((entrada) {
-      final lista = entrada.value..sort((a, b) => a.precio.compareTo(b.precio));
+      final lista = entrada.value
+        ..sort((a, b) {
+          final porPrecio = a.precio.compareTo(b.precio);
+          return porPrecio != 0 ? porPrecio : a.idProducto.compareTo(b.idProducto);
+        });
       return Servicio(
         idServicio: entrada.key,
         nombre: lista.first.servicio,
         idCategoria: lista.first.idCategoria,
         productos: List.unmodifiable(lista),
+        compania: companias[entrada.key],
       );
     }).toList()
-      ..sort((a, b) => a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase()));
+      ..sort((a, b) {
+        final porNombre = a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase());
+        return porNombre != 0 ? porNombre : a.idServicio.compareTo(b.idServicio);
+      });
     return servicios;
   }
 }

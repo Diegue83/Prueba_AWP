@@ -66,6 +66,30 @@ class SegundoFactorServiceImplTest {
     }
 
     @Test
+    void liberaElSecretoParaUnDispositivoSoloDespuesDeVerificarTOTP() {
+        SegundoFactor factor = activo(100L);
+        when(repository.bloquearPorCliente(CLIENTE)).thenReturn(Optional.of(factor));
+        when(totp.verificar(any(), anyString(), anyInt())).thenReturn(OptionalLong.of(101L));
+        when(totp.aBase32(any())).thenReturn("SECRETOBASE32");
+
+        String secreto = service.obtenerSecretoParaDispositivo(CLIENTE, "123456");
+
+        assertThat(secreto).isEqualTo("SECRETOBASE32");
+        assertThat(factor.getUltimoPaso()).isEqualTo(101L);
+    }
+
+    @Test
+    void noLiberaElSecretoParaUnCodigoInvalido() {
+        SegundoFactor factor = activo(100L);
+        when(repository.bloquearPorCliente(CLIENTE)).thenReturn(Optional.of(factor));
+        when(totp.verificar(any(), anyString(), anyInt())).thenReturn(OptionalLong.empty());
+
+        assertThatThrownBy(() -> service.obtenerSecretoParaDispositivo(CLIENTE, "000000"))
+                .isInstanceOf(SegundoFactorInvalidoException.class);
+        verify(totp, never()).aBase32(any());
+    }
+
+    @Test
     void noAceptaDosVecesElMismoCodigo() {
         SegundoFactor factor = activo(101L);
         when(repository.bloquearPorCliente(CLIENTE)).thenReturn(Optional.of(factor));

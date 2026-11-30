@@ -2,7 +2,6 @@ import '../../core/api/api_client.dart';
 import '../../core/config/app_config.dart';
 import '../models/pago.dart';
 import '../models/producto.dart';
-import '../models/referencia.dart';
 
 /// Lo que el cliente confirmó en la pantalla de resumen.
 class SolicitudPago {
@@ -19,33 +18,24 @@ class SolicitudPago {
   final double monto;
   final String codigo2fa;
 
-  /// Referencia validada (o teléfono en recargas); null en artículos canjeables.
+  /// Referencia o teléfono capturado; null en artículos canjeables.
   final String? referencia;
 
   Map<String, dynamic> aJson() => {
-        'numeroCuenta': numeroCuenta,
-        'idServicio': producto.idServicio,
-        'idProducto': producto.idProducto,
-        'monto': double.parse(monto.toStringAsFixed(2)),
-        if (referencia != null && producto.pideTelefono) 'telefono': referencia,
-        if (referencia != null && !producto.pideTelefono) 'referencia': referencia,
-        'codigo2fa': codigo2fa,
-      };
+    'numeroCuenta': numeroCuenta,
+    'idServicio': producto.idServicio,
+    'idProducto': producto.idProducto,
+    'monto': double.parse(monto.toStringAsFixed(2)),
+    if (referencia != null && producto.pideTelefono) 'telefono': referencia,
+    if (referencia != null && !producto.pideTelefono) 'referencia': referencia,
+    'codigo2fa': codigo2fa,
+  };
 }
 
 class PagoRepository {
   const PagoRepository(this._api);
 
   final ApiClient _api;
-
-  Future<ReferenciaVerificada> verificarReferencia(Producto producto, String referencia) async {
-    final respuesta = await _api.post('/pagos/referencias/verificar', cuerpo: {
-      'idServicio': producto.idServicio,
-      'idProducto': producto.idProducto,
-      'referencia': referencia,
-    });
-    return ReferenciaVerificada.desdeJson(respuesta.datosComoMapa);
-  }
 
   /// La [claveIdempotencia] se conserva entre reintentos: si la primera petición sí llegó,
   /// el backend devuelve el mismo pago en lugar de cobrar dos veces.
@@ -64,8 +54,14 @@ class PagoRepository {
     );
   }
 
-  Future<List<Pago>> consultarHistorial({int pagina = 0, int tamano = 20}) async {
-    final respuesta = await _api.get('/pagos', parametros: {'pagina': '$pagina', 'tamano': '$tamano'});
+  Future<List<Pago>> consultarHistorial({
+    int pagina = 0,
+    int tamano = 20,
+  }) async {
+    final respuesta = await _api.get(
+      '/pagos',
+      parametros: {'pagina': '$pagina', 'tamano': '$tamano'},
+    );
     return respuesta.datosComoLista.map(Pago.desdeJson).toList();
   }
 

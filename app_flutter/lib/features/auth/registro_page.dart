@@ -362,7 +362,7 @@ class _RegistroPageState extends State<RegistroPage> {
                 isActive: i <= _pasoMaximo,
                 state: _estado(i),
                 content: Form(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  autovalidateMode: AutovalidateMode.onUnfocus,
                   key: _formularios[i],
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -586,6 +586,7 @@ class _RegistroPageState extends State<RegistroPage> {
             const SizedBox(height: 12),
           ],
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 12,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,

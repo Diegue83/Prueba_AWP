@@ -58,6 +58,17 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> marcarSegundoFactorActivo() async {
+    final actual = _sesion;
+    if (actual == null || actual.segundoFactorActivo) {
+      return;
+    }
+    final actualizada = actual.conSegundoFactorActivo(true);
+    await _almacen.guardar(actualizada);
+    _sesion = actualizada;
+    notifyListeners();
+  }
+
   Future<void> cerrarSesion({String? aviso}) async {
     _temporizador?.cancel();
     _temporizador = null;

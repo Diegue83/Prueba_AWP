@@ -30,5 +30,6 @@ class Categoria {
     19: Categoria(19, 'Internet de prepago', Icons.wifi),
   };
 
-  static Categoria de(int id) => _porId[id] ?? Categoria(id, 'Otros servicios', Icons.category);
+  static Categoria de(int id) =>
+      _porId[id] ?? Categoria(id, 'Otros servicios', Icons.category);
 }

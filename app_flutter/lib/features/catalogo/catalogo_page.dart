@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../app/router.dart';
 import '../../core/format/formato.dart';
-import '../../data/models/categorias.dart';
+import '../../data/models/clasificacion_catalogo.dart';
 import '../../data/models/producto.dart';
 import '../../data/repositories/catalogo_repository.dart';
 import '../../shared/widgets/estados.dart';
@@ -20,7 +20,8 @@ class CatalogoPage extends StatefulWidget {
 class _CatalogoPageState extends State<CatalogoPage> {
   late Future<List<Servicio>> _servicios = _cargar();
   String _busqueda = '';
-  int? _categoria;
+  String? _tipoServicio;
+  String? _compania;
 
   Future<List<Servicio>> _cargar({bool forzar = false}) =>
       context.read<CatalogoRepository>().consultarServicios(forzar: forzar);
@@ -31,17 +32,23 @@ class _CatalogoPageState extends State<CatalogoPage> {
     await futuro.catchError((_) => <Servicio>[]);
   }
 
-  List<Servicio> _filtrar(List<Servicio> servicios) {
+  /// Servicios del tipo elegido (y de la compañía, si [incluirCompania]) que coinciden con la búsqueda.
+  List<Servicio> _filtrar(
+    List<Servicio> servicios, {
+    bool incluirCompania = true,
+  }) {
     final texto = _busqueda.trim().toLowerCase();
     return servicios.where((s) {
-      final coincideCategoria =
-          _categoria == null || s.idCategoria == _categoria;
+      final coincideTipo = _tipoServicio == null || s.tipo.id == _tipoServicio;
+      final coincideCompania =
+          !incluirCompania || _compania == null || s.compania == _compania;
       final coincideTexto =
           texto.isEmpty ||
           s.nombre.toLowerCase().contains(texto) ||
-          Categoria.de(s.idCategoria).nombre.toLowerCase().contains(texto) ||
+          s.compania.toLowerCase().contains(texto) ||
+          s.tipo.nombre.toLowerCase().contains(texto) ||
           s.productos.any((p) => p.producto.toLowerCase().contains(texto));
-      return coincideCategoria && coincideTexto;
+      return coincideTipo && coincideCompania && coincideTexto;
     }).toList();
   }
 
@@ -73,8 +80,16 @@ class _CatalogoPageState extends State<CatalogoPage> {
               ),
             );
           }
-          final categorias = {for (final s in servicios) s.idCategoria}.toList()
-            ..sort();
+          final tiposPorId = <String, TipoServicio>{
+            for (final servicio in servicios) servicio.tipo.id: servicio.tipo,
+          };
+          final tiposServicio = tiposPorId.values.toList()
+            ..sort((a, b) => a.nombre.compareTo(b.nombre));
+          final companias = {
+            for (final servicio in _filtrar(servicios, incluirCompania: false))
+              servicio.compania,
+          }.toList()
+            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
           final visibles = _filtrar(servicios);
           return RefreshIndicator(
             onRefresh: _recargar,
@@ -101,6 +116,14 @@ class _CatalogoPageState extends State<CatalogoPage> {
                                 ).colorScheme.onSurfaceVariant,
                               ),
                         ),
+                        const SizedBox(height: 16),
+                        SearchBar(
+                          hintText: 'Buscar categoría, compañía o producto',
+                          leading: const Icon(Icons.search),
+                          elevation: const WidgetStatePropertyAll(0),
+                          onChanged: (valor) =>
+                              setState(() => _busqueda = valor),
+                        ),
                         const SizedBox(height: 20),
                         Text(
                           '1. Tipo de servicio',
@@ -115,20 +138,23 @@ class _CatalogoPageState extends State<CatalogoPage> {
                               _Filtro(
                                 etiqueta: 'Todos',
                                 icono: Icons.apps,
-                                seleccionado: _categoria == null,
-                                alSeleccionar: () =>
-                                    setState(() => _categoria = null),
+                                seleccionado: _tipoServicio == null,
+                                alSeleccionar: () => setState(() {
+                                  _tipoServicio = null;
+                                  _compania = null;
+                                }),
                               ),
-                              for (final id in categorias)
+                              for (final tipo in tiposServicio)
                                 _Filtro(
-                                  etiqueta: Categoria.de(id).nombre,
-                                  icono: Categoria.de(id).icono,
-                                  seleccionado: _categoria == id,
-                                  alSeleccionar: () => setState(
-                                    () => _categoria = _categoria == id
+                                  etiqueta: tipo.nombre,
+                                  icono: tipo.icono,
+                                  seleccionado: _tipoServicio == tipo.id,
+                                  alSeleccionar: () => setState(() {
+                                    _tipoServicio = _tipoServicio == tipo.id
                                         ? null
-                                        : id,
-                                  ),
+                                        : tipo.id;
+                                    _compania = null;
+                                  }),
                                 ),
                             ],
                           ),
@@ -143,7 +169,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
                               ),
                             ),
                             Text(
-                              '${visibles.length} disponibles',
+                              '${companias.length} disponibles',
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
                                     color: Theme.of(
@@ -154,12 +180,35 @@ class _CatalogoPageState extends State<CatalogoPage> {
                           ],
                         ),
                         const SizedBox(height: 8),
-                        SearchBar(
-                          hintText: 'Buscar compañía o producto',
-                          leading: const Icon(Icons.search),
-                          elevation: const WidgetStatePropertyAll(0),
-                          onChanged: (valor) =>
-                              setState(() => _busqueda = valor),
+                        SizedBox(
+                          height: 48,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              _Filtro(
+                                etiqueta: 'Todas',
+                                icono: Icons.storefront_outlined,
+                                seleccionado: _compania == null,
+                                alSeleccionar: () =>
+                                    setState(() => _compania = null),
+                              ),
+                              for (final compania in companias)
+                                _Filtro(
+                                  etiqueta: compania,
+                                  icono: Icons.storefront_outlined,
+                                  seleccionado: _compania == compania,
+                                  alSeleccionar: () => setState(
+                                    () => _compania =
+                                        _compania == compania ? null : compania,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Servicios disponibles',
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ],
                     ),
@@ -180,7 +229,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 360,
-                            mainAxisExtent: 112,
+                            mainAxisExtent: 104,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 12,
                           ),
@@ -190,6 +239,7 @@ class _CatalogoPageState extends State<CatalogoPage> {
                       ),
                     ),
                   ),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
               ],
             ),
           );
@@ -235,7 +285,6 @@ class _TarjetaServicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final categoria = Categoria.de(servicio.idCategoria);
     final primero = servicio.productos.first;
     final detalle = primero.esRecarga
         ? 'Desde ${Formato.moneda(primero.precio)}'
@@ -251,9 +300,9 @@ class _TarjetaServicio extends StatelessWidget {
               LogoServicio(
                 idServicio: servicio.idServicio,
                 nombre: servicio.nombre,
-                tamano: 64,
+                tamano: 52,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -266,31 +315,13 @@ class _TarjetaServicio extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          categoria.icono,
-                          size: 14,
-                          color: tema.colorScheme.primary,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            categoria.nombre,
-                            style: tema.textTheme.labelMedium?.copyWith(
-                              color: tema.colorScheme.primary,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
                     Text(
                       detalle,
                       style: tema.textTheme.bodySmall?.copyWith(
                         color: tema.colorScheme.onSurfaceVariant,
                       ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

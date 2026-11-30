@@ -8,6 +8,7 @@ class Sesion {
     required this.token,
     required this.expiraEn,
     this.ultimoAcceso,
+    this.segundoFactorActivo = true,
   });
 
   factory Sesion.desdeLogin(Map<String, dynamic> json, {DateTime? ahora}) {
@@ -20,6 +21,7 @@ class Sesion {
       token: json['token'] as String,
       ultimoAcceso: DateTime.tryParse(json['ultimoAcceso'] as String? ?? ''),
       expiraEn: (ahora ?? DateTime.now()).add(Duration(minutes: minutos)),
+      segundoFactorActivo: json['segundoFactorActivo'] as bool? ?? false,
     );
   }
 
@@ -31,6 +33,7 @@ class Sesion {
         token: json['token'] as String,
         ultimoAcceso: DateTime.tryParse(json['ultimoAcceso'] as String? ?? ''),
         expiraEn: DateTime.parse(json['expiraEn'] as String),
+        segundoFactorActivo: json['segundoFactorActivo'] as bool? ?? true,
       );
 
   final int clienteId;
@@ -40,8 +43,20 @@ class Sesion {
   final String token;
   final DateTime? ultimoAcceso;
   final DateTime expiraEn;
+  final bool segundoFactorActivo;
 
   bool estaVigente([DateTime? ahora]) => (ahora ?? DateTime.now()).isBefore(expiraEn);
+
+  Sesion conSegundoFactorActivo(bool activo) => Sesion(
+        clienteId: clienteId,
+        nombreCompleto: nombreCompleto,
+        correo: correo,
+        numeroCuenta: numeroCuenta,
+        token: token,
+        ultimoAcceso: ultimoAcceso,
+        expiraEn: expiraEn,
+        segundoFactorActivo: activo,
+      );
 
   Map<String, dynamic> aJson() => {
         'clienteId': clienteId,
@@ -51,5 +66,6 @@ class Sesion {
         'token': token,
         'ultimoAcceso': ultimoAcceso?.toIso8601String(),
         'expiraEn': expiraEn.toIso8601String(),
+        'segundoFactorActivo': segundoFactorActivo,
       };
 }

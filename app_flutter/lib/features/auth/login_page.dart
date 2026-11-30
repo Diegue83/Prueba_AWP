@@ -41,7 +41,10 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      await context.read<SessionController>().iniciarSesion(correo: _correo.text, contrasena: _contrasena.text);
+      await context.read<SessionController>().iniciarSesion(
+        correo: _correo.text,
+        contrasena: _contrasena.text,
+      );
     } on ApiException catch (e) {
       setState(() => _error = e.mensajeCompleto);
     } finally {
@@ -64,19 +67,29 @@ class _LoginPageState extends State<LoginPage> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: AutofillGroup(
                 child: Form(
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
+                  autovalidateMode: AutovalidateMode.onUnfocus,
                   key: _formulario,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.account_balance_wallet_rounded, size: 56, color: tema.colorScheme.primary),
+                      Icon(
+                        Icons.account_balance_wallet_rounded,
+                        size: 56,
+                        color: tema.colorScheme.primary,
+                      ),
                       const SizedBox(height: 12),
-                      Text('GestoPago', textAlign: TextAlign.center, style: tema.textTheme.headlineMedium),
+                      Text(
+                        'GestoPago',
+                        textAlign: TextAlign.center,
+                        style: tema.textTheme.headlineMedium,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         'Paga tus servicios y recargas',
                         textAlign: TextAlign.center,
-                        style: tema.textTheme.bodyLarge?.copyWith(color: tema.colorScheme.onSurfaceVariant),
+                        style: tema.textTheme.bodyLarge?.copyWith(
+                          color: tema.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 32),
                       if (aviso != null) ...[
@@ -85,9 +98,15 @@ class _LoginPageState extends State<LoginPage> {
                       ],
                       TextFormField(
                         controller: _correo,
-                        decoration: const InputDecoration(labelText: 'Correo electrónico', prefixIcon: Icon(Icons.mail_outline)),
+                        decoration: const InputDecoration(
+                          labelText: 'Correo electrónico',
+                          prefixIcon: Icon(Icons.mail_outline),
+                        ),
                         keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email, AutofillHints.username],
+                        autofillHints: const [
+                          AutofillHints.email,
+                          AutofillHints.username,
+                        ],
                         textInputAction: TextInputAction.next,
                         validator: Validadores.correo,
                       ),
@@ -98,9 +117,16 @@ class _LoginPageState extends State<LoginPage> {
                           labelText: 'Contraseña',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            tooltip: _ocultar ? 'Mostrar contraseña' : 'Ocultar contraseña',
-                            icon: Icon(_ocultar ? Icons.visibility : Icons.visibility_off),
-                            onPressed: () => setState(() => _ocultar = !_ocultar),
+                            tooltip: _ocultar
+                                ? 'Mostrar contraseña'
+                                : 'Ocultar contraseña',
+                            icon: Icon(
+                              _ocultar
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
+                            onPressed: () =>
+                                setState(() => _ocultar = !_ocultar),
                           ),
                         ),
                         obscureText: _ocultar,
@@ -111,13 +137,23 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 16),
-                        _Aviso(texto: _error!, icono: Icons.error_outline, esError: true),
+                        _Aviso(
+                          texto: _error!,
+                          icono: Icons.error_outline,
+                          esError: true,
+                        ),
                       ],
                       const SizedBox(height: 24),
-                      BotonConCarga(texto: 'Iniciar sesión', cargando: _enviando, alPresionar: _entrar),
+                      BotonConCarga(
+                        texto: 'Iniciar sesión',
+                        cargando: _enviando,
+                        alPresionar: _entrar,
+                      ),
                       const SizedBox(height: 12),
                       TextButton(
-                        onPressed: _enviando ? null : () => context.push(Rutas.registro),
+                        onPressed: _enviando
+                            ? null
+                            : () => context.push(Rutas.registro),
                         child: const Text('¿No tienes cuenta? Regístrate'),
                       ),
                     ],
@@ -133,7 +169,11 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 class _Aviso extends StatelessWidget {
-  const _Aviso({required this.texto, required this.icono, this.esError = false});
+  const _Aviso({
+    required this.texto,
+    required this.icono,
+    this.esError = false,
+  });
 
   final String texto;
   final IconData icono;
@@ -143,16 +183,23 @@ class _Aviso extends StatelessWidget {
   Widget build(BuildContext context) {
     final colores = Theme.of(context).colorScheme;
     final fondo = esError ? colores.errorContainer : colores.secondaryContainer;
-    final texto = esError ? colores.onErrorContainer : colores.onSecondaryContainer;
+    final texto = esError
+        ? colores.onErrorContainer
+        : colores.onSecondaryContainer;
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icono, color: texto),
           const SizedBox(width: 12),
-          Expanded(child: Text(this.texto, style: TextStyle(color: texto))),
+          Expanded(
+            child: Text(this.texto, style: TextStyle(color: texto)),
+          ),
         ],
       ),
     );
