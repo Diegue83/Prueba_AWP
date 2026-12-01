@@ -32,7 +32,7 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
   final _formulario = GlobalKey<FormState>();
   final _codigo = TextEditingController();
   late final String _claveIdempotencia = _generarClave();
-  late final Future<Saldo> _saldo = _consultarSaldo();
+  late Future<Saldo> _saldo = _consultarSaldo();
   late final Future<bool> _huellaActiva = _consultarHuella();
   bool _aceptado = false;
   bool _pagando = false;
@@ -54,6 +54,10 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
     return context.read<CuentaRepository>().consultarSaldo(cuenta);
   }
 
+  void _reintentarSaldo() {
+    setState(() => _saldo = _consultarSaldo());
+  }
+
   Future<bool> _consultarHuella() async {
     final biometria = context.read<AutorizacionBiometrica>();
     final clienteId = context.read<SessionController>().sesion!.clienteId;
@@ -72,6 +76,29 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
       _error = null;
     });
     if (!_aceptado || (!conHuella && !_formulario.currentState!.validate())) {
+      return;
+    }
+    final Saldo saldo;
+    try {
+      saldo = await _saldo;
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _error = e);
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (saldo.saldo < _flujo.total) {
+      setState(
+        () => _error = ApiException(
+          mensaje:
+              'Saldo insuficiente. Disponible: ${Formato.moneda(saldo.saldo)}; '
+              'total de la compra: ${Formato.moneda(_flujo.total)}.',
+          clave: 'SALDO_INSUFICIENTE',
+        ),
+      );
       return;
     }
     final confirmado = await showDialog<bool>(
@@ -217,22 +244,66 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                             'Revisé los datos y autorizo el cargo a mi cuenta',
                           ),
                         ),
-                        FutureBuilder<bool>(
-                          future: _huellaActiva,
-                          builder: (context, foto) => foto.data == true
-                              ? Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: FilledButton.icon(
-                                    onPressed: _aceptado && !_pagando
-                                        ? () => _pagar(conHuella: true)
-                                        : null,
-                                    icon: const Icon(Icons.fingerprint),
-                                    label: Text(
-                                      'Pagar ${Formato.moneda(_flujo.total)} con huella',
+                        FutureBuilder<Saldo>(
+                          future: _saldo,
+                          builder: (context, saldoFoto) {
+                            final saldoSuficiente =
+                                saldoFoto.data != null &&
+                                saldoFoto.data!.saldo >= _flujo.total;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (saldoFoto.hasError) ...[
+                                  const Text(
+                                    'No se pudo consultar el saldo. No es posible continuar sin verificarlo.',
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _pagando
+                                        ? null
+                                        : _reintentarSaldo,
+                                    icon: const Icon(Icons.refresh),
+                                    label: const Text(
+                                      'Volver a consultar saldo',
                                     ),
                                   ),
-                                )
-                              : const SizedBox.shrink(),
+                                ] else if (saldoFoto.hasData &&
+                                    !saldoSuficiente)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: Text(
+                                      'Saldo insuficiente para cubrir el total de la compra.',
+                                      style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
+                                      ),
+                                    ),
+                                  ),
+                                FutureBuilder<bool>(
+                                  future: _huellaActiva,
+                                  builder: (context, foto) => foto.data == true
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 16,
+                                          ),
+                                          child: FilledButton.icon(
+                                            onPressed:
+                                                _aceptado &&
+                                                    !_pagando &&
+                                                    saldoSuficiente
+                                                ? () => _pagar(conHuella: true)
+                                                : null,
+                                            icon: const Icon(Icons.fingerprint),
+                                            label: Text(
+                                              'Pagar ${Formato.moneda(_flujo.total)} con huella',
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 8),
                         TextFormField(
@@ -258,13 +329,23 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
                           _ErrorPago(error: _error!),
                         ],
                         const SizedBox(height: 16),
-                        BotonConCarga(
-                          texto: _error?.sinRespuestaDelServidor == true
-                              ? 'Reintentar la misma operación'
-                              : 'Pagar ${Formato.moneda(_flujo.total)}',
-                          icono: Icons.lock_outline,
-                          cargando: _pagando,
-                          alPresionar: _aceptado ? () => _pagar() : null,
+                        FutureBuilder<Saldo>(
+                          future: _saldo,
+                          builder: (context, saldoFoto) {
+                            final saldoSuficiente =
+                                saldoFoto.data != null &&
+                                saldoFoto.data!.saldo >= _flujo.total;
+                            return BotonConCarga(
+                              texto: _error?.sinRespuestaDelServidor == true
+                                  ? 'Reintentar la misma operación'
+                                  : 'Pagar ${Formato.moneda(_flujo.total)}',
+                              icono: Icons.lock_outline,
+                              cargando: _pagando,
+                              alPresionar: _aceptado && saldoSuficiente
+                                  ? () => _pagar()
+                                  : null,
+                            );
+                          },
                         ),
                       ],
                     ),

@@ -73,6 +73,7 @@ public class PagoServiceImpl implements PagoService {
     private final GestoPagoTokenService tokenService;
     private final PagosProperties pagosProperties;
     private final GestoPagoTransaccionesProperties transaccionesProperties;
+    private final TicketCorreoService ticketCorreoService;
     private final SecureRandom random = new SecureRandom();
 
     public PagoServiceImpl(PagoValidador validador,
@@ -84,7 +85,8 @@ public class PagoServiceImpl implements PagoService {
                            GestoPagoCifrador cifrador,
                            GestoPagoTokenService tokenService,
                            PagosProperties pagosProperties,
-                           GestoPagoTransaccionesProperties transaccionesProperties) {
+                           GestoPagoTransaccionesProperties transaccionesProperties,
+                           TicketCorreoService ticketCorreoService) {
         this.validador = validador;
         this.segundoFactorService = segundoFactorService;
         this.transacciones = transacciones;
@@ -95,6 +97,7 @@ public class PagoServiceImpl implements PagoService {
         this.tokenService = tokenService;
         this.pagosProperties = pagosProperties;
         this.transaccionesProperties = transaccionesProperties;
+        this.ticketCorreoService = ticketCorreoService;
     }
 
     @Override
@@ -124,16 +127,23 @@ public class PagoServiceImpl implements PagoService {
         }
         log.info("Pago registrado idPago={} clienteId={} idProducto={} monto={} upc={}",
                 pago.getId(), clienteId, pago.getIdProducto(), pago.getMonto(), pago.getUpc());
+        Pago pagoProcesado;
         try {
-            return aRespuesta(procesar(pago));
+            pagoProcesado = procesar(pago);
         } catch (GestoPagoIntegracionException e) {
+            Pago resultado = pagoRepository.findById(pago.getId()).orElse(pago);
+            if (resultado.getEstatus() == EstatusPago.RECHAZADO) {
+                ticketCorreoService.enviarTicket(resultado, request.getNumeroCuenta());
+            }
             throw e;
         } catch (RuntimeException e) {
             // El dinero ya está retenido y el estado real lo resolverá la conciliación.
             log.error("Error inesperado procesando idPago={}; queda para conciliación ({})",
                     pago.getId(), e.getClass().getSimpleName());
-            return aRespuesta(pagoRepository.findById(pago.getId()).orElse(pago));
+            pagoProcesado = pagoRepository.findById(pago.getId()).orElse(pago);
         }
+        ticketCorreoService.enviarTicket(pagoProcesado, request.getNumeroCuenta());
+        return aRespuesta(pagoProcesado);
     }
 
     @Override

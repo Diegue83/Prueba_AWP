@@ -157,6 +157,8 @@ void main() {
       expect(find.text('Paso 6 de 6'), findsOneWidget);
 
       await escribir(tester, 'Contraseña', 'Segura123');
+      await tester.pump();
+      expect(find.text('Seguridad: Fuerte'), findsOneWidget);
       await escribir(tester, 'Confirma tu contraseña', 'Segura123');
       final crear = find
           .widgetWithText(FilledButton, 'Crear mi cuenta')

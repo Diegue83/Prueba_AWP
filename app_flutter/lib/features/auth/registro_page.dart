@@ -666,22 +666,40 @@ class _RegistroPageState extends State<RegistroPage> {
     String etiqueta,
     String? Function(String?) validador,
   ) {
-    return TextFormField(
-      controller: _campo(nombre),
-      obscureText: _ocultar,
-      decoration: InputDecoration(
-        labelText: etiqueta,
-        helperText: nombre == 'contrasena'
-            ? '8+ caracteres, mayúscula, minúscula y número'
-            : null,
-        suffixIcon: IconButton(
-          tooltip: _ocultar ? 'Mostrar' : 'Ocultar',
-          icon: Icon(_ocultar ? Icons.visibility : Icons.visibility_off),
-          onPressed: () => setState(() => _ocultar = !_ocultar),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          controller: _campo(nombre),
+          obscureText: _ocultar,
+          decoration: InputDecoration(
+            labelText: etiqueta,
+            helperText: nombre == 'contrasena'
+                ? '8+ caracteres, mayúscula, minúscula y número'
+                : null,
+            suffixIcon: IconButton(
+              tooltip: _ocultar ? 'Mostrar' : 'Ocultar',
+              icon: Icon(_ocultar ? Icons.visibility : Icons.visibility_off),
+              onPressed: () => setState(() => _ocultar = !_ocultar),
+            ),
+          ),
+          autofillHints: const [AutofillHints.newPassword],
+          validator: validador,
+          onChanged: nombre == 'contrasena'
+              ? (_) {
+                  if (_error != null) {
+                    setState(() => _error = null);
+                  } else {
+                    setState(() {});
+                  }
+                }
+              : null,
         ),
-      ),
-      autofillHints: const [AutofillHints.newPassword],
-      validator: validador,
+        if (nombre == 'contrasena') ...[
+          const SizedBox(height: 8),
+          _IndicadorSeguridadContrasena(contrasena: _campo('contrasena').text),
+        ],
+      ],
     );
   }
 
@@ -806,6 +824,112 @@ class _Campos extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _IndicadorSeguridadContrasena extends StatelessWidget {
+  const _IndicadorSeguridadContrasena({required this.contrasena});
+
+  final String contrasena;
+
+  @override
+  Widget build(BuildContext context) {
+    final reglas = <(String, bool)>[
+      (
+        'Entre 8 y 72 caracteres',
+        contrasena.length >= 8 && contrasena.length <= 72,
+      ),
+      ('Una mayúscula', RegExp(r'[A-Z]').hasMatch(contrasena)),
+      ('Una minúscula', RegExp(r'[a-z]').hasMatch(contrasena)),
+      ('Un número', RegExp(r'\d').hasMatch(contrasena)),
+      (
+        'Sin espacios',
+        contrasena.isNotEmpty && !RegExp(r'\s').hasMatch(contrasena),
+      ),
+    ];
+    final simbolo = RegExp(r'[^A-Za-z0-9\s]').hasMatch(contrasena);
+    final puntos = reglas.where((regla) => regla.$2).length + (simbolo ? 1 : 0);
+    final fuerte = puntos >= 5;
+    final media = puntos >= 3;
+    final color = fuerte
+        ? Colors.green
+        : media
+        ? Colors.orange
+        : Theme.of(context).colorScheme.error;
+    final etiqueta = fuerte
+        ? 'Fuerte'
+        : media
+        ? 'Media'
+        : 'Débil';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Seguridad: $etiqueta',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              'Un símbolo la fortalece',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        LinearProgressIndicator(
+          value: puntos / 6,
+          color: color,
+          backgroundColor: Theme.of(
+            context,
+          ).colorScheme.surfaceContainerHighest,
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            for (final regla in reglas)
+              _ReglaContrasena(etiqueta: regla.$1, cumplida: regla.$2),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ReglaContrasena extends StatelessWidget {
+  const _ReglaContrasena({required this.etiqueta, required this.cumplida});
+
+  final String etiqueta;
+  final bool cumplida;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = cumplida
+        ? Theme.of(context).colorScheme.primary
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          cumplida ? Icons.check_circle : Icons.circle_outlined,
+          size: 14,
+          color: color,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          etiqueta,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color),
+        ),
+      ],
     );
   }
 }

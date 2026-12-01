@@ -40,6 +40,16 @@ Job de conciliación (cada 5 min): PENDIENTE viejos y EN_CONCILIACION -> confirm
 GET /pagos/{id}  consulta el estatus de un pago propio (para los 202)
 ```
 
+Cuando el pago termina, se envía por correo un ticket al email registrado por el cliente, tanto si
+el proveedor lo aplicó como si lo rechazó. El envío se realiza después de resolver el pago y los
+errores del SMTP se registran sin cambiar el resultado ni el reembolso. Los reintentos con la misma
+clave de idempotencia no vuelven a enviar un segundo correo.
+
+Para habilitarlo, configurar `TICKETS_EMAIL_ENABLED=true`, `TICKETS_EMAIL_FROM`, `MAIL_HOST`,
+`MAIL_PORT`, `MAIL_USERNAME` y `MAIL_PASSWORD` en el entorno del backend. STARTTLS y autenticación
+SMTP están habilitados por defecto; se pueden ajustar con `MAIL_SMTP_STARTTLS` y `MAIL_SMTP_AUTH`.
+Sin esta configuración, el ticket sigue disponible en la app y el envío por correo queda deshabilitado.
+
 ### Segundo factor (TOTP)
 | Endpoint | Qué hace |
 |---|---|

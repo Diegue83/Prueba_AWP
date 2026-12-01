@@ -24,6 +24,7 @@ import com.proyecto.servicios.repositorys.pagos.PagoRepository;
 import com.proyecto.servicios.service.impl.PagoServiceImpl;
 import com.proyecto.servicios.service.impl.PagoTransacciones;
 import com.proyecto.servicios.service.impl.PagoValidador;
+import com.proyecto.servicios.service.impl.TicketCorreoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -79,6 +80,8 @@ class PagoServiceImplTest {
     private GestoPagoCifrador cifrador;
     @Mock
     private GestoPagoTokenService tokenService;
+    @Mock
+    private TicketCorreoService ticketCorreoService;
 
     private final GestoPagoTransaccionesProperties transaccionesProperties = new GestoPagoTransaccionesProperties();
     private PagoServiceImpl service;
@@ -87,7 +90,8 @@ class PagoServiceImplTest {
     @BeforeEach
     void preparar() {
         service = new PagoServiceImpl(validador, segundoFactorService, transacciones, pagoRepository,
-                cuentaRepository, integracion, cifrador, tokenService, new PagosProperties(), transaccionesProperties);
+                cuentaRepository, integracion, cifrador, tokenService, new PagosProperties(),
+                transaccionesProperties, ticketCorreoService);
         transaccionesProperties.setEsperaConfirmacionSegundos(0);
         pago = pago(EstatusPago.PENDIENTE);
         when(validador.validar(any())).thenAnswer(invocacion -> {
@@ -111,6 +115,7 @@ class PagoServiceImplTest {
         PagoResponse respuesta = service.pagar(CLIENTE, CLAVE, solicitud());
 
         assertThat(respuesta.estatus()).isEqualTo(EstatusPago.APLICADO);
+        verify(ticketCorreoService).enviarTicket(any(Pago.class), eq("1000000001"));
         var orden = inOrder(validador, cifrador, segundoFactorService, transacciones);
         orden.verify(validador).validar(any());
         orden.verify(cifrador).validarConfiguracion();
@@ -128,6 +133,7 @@ class PagoServiceImplTest {
 
         assertThat(respuesta.estatus()).isEqualTo(EstatusPago.RECHAZADO);
         verify(transacciones).rechazarYReembolsar(eq(ID_PAGO), any());
+        verify(ticketCorreoService).enviarTicket(any(Pago.class), eq("1000000001"));
         verify(integracion, never()).confirmar(any(), anyString());
     }
 
@@ -232,10 +238,12 @@ class PagoServiceImplTest {
     void siElProveedorRechazaTambienElTokenNuevoReembolsaYReportaElError() {
         when(tokenService.solicitarNuevoToken()).thenReturn(token("token-nuevo"));
         when(integracion.enviar(any(), anyString())).thenThrow(new GestoPagoAutenticacionException("sendTx"));
+        when(pagoRepository.findById(ID_PAGO)).thenReturn(Optional.of(pago(EstatusPago.RECHAZADO)));
 
         assertThatThrownBy(() -> service.pagar(CLIENTE, CLAVE, solicitud()))
                 .isInstanceOf(GestoPagoAutenticacionException.class);
         verify(transacciones).rechazarYReembolsar(eq(ID_PAGO), any());
+        verify(ticketCorreoService).enviarTicket(any(Pago.class), eq("1000000001"));
     }
 
     @Test
@@ -249,6 +257,7 @@ class PagoServiceImplTest {
         assertThat(respuesta.estatus()).isEqualTo(EstatusPago.APLICADO);
         assertThat(respuesta.idPago()).isEqualTo(ID_PAGO);
         verifyNoInteractions(segundoFactorService, integracion, transacciones);
+        verifyNoInteractions(ticketCorreoService);
     }
 
     @Test
