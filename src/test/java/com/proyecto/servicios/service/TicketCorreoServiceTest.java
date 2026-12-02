@@ -7,22 +7,20 @@ import com.proyecto.servicios.entity.pagos.Pago;
 import com.proyecto.servicios.enums.EstatusPago;
 import com.proyecto.servicios.repositorys.gestopago.GestoPagoProductRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
+import com.proyecto.servicios.service.impl.ResendEmailService;
 import com.proyecto.servicios.service.impl.TicketCorreoService;
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mail.javamail.JavaMailSender;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,7 +28,7 @@ import static org.mockito.Mockito.when;
 class TicketCorreoServiceTest {
 
     @Mock
-    private JavaMailSender mailSender;
+    private ResendEmailService resendEmailService;
     @Mock
     private CuentaRepository cuentaRepository;
     @Mock
@@ -42,15 +40,12 @@ class TicketCorreoServiceTest {
     @Mock
     private GestoPagoProduct producto;
 
-    private MimeMessage mensaje;
     private TicketCorreoService servicio;
 
     @BeforeEach
     void preparar() {
-        mensaje = new MimeMessage(Session.getInstance(new Properties()));
-        servicio = new TicketCorreoService(mailSender, cuentaRepository, productRepository,
+        servicio = new TicketCorreoService(resendEmailService, cuentaRepository, productRepository,
                 true, "tickets@gestopago.example");
-        when(mailSender.createMimeMessage()).thenReturn(mensaje);
         when(cuentaRepository.buscarPorNumero("1000000001")).thenReturn(Optional.of(cuenta));
         when(cuenta.getCliente()).thenReturn(cliente);
         when(cliente.getCorreo()).thenReturn("cliente@correo.com");
@@ -61,7 +56,7 @@ class TicketCorreoServiceTest {
     }
 
     @Test
-    void enviaTicketAlCorreoRegistradoYConservaElMotivoDeUnPagoRechazado() throws Exception {
+    void enviaTicketAlCorreoRegistradoYConservaElMotivoDeUnPagoRechazado() {
         Pago pago = Pago.builder()
                 .clienteId(1)
                 .cuentaId(5)
@@ -83,11 +78,13 @@ class TicketCorreoServiceTest {
 
         servicio.enviarTicket(pago, "1000000001");
 
-        verify(mailSender).send(mensaje);
-        assertThat(mensaje.getSubject()).isEqualTo("Ticket GestoPago #31");
-        assertThat(mensaje.getRecipients(MimeMessage.RecipientType.TO)[0].toString())
-                .isEqualTo("cliente@correo.com");
-        assertThat(mensaje.getContent().toString())
+        org.mockito.ArgumentCaptor<String> texto = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(resendEmailService).enviarCorreo(
+                eq("tickets@gestopago.example"),
+                eq("cliente@correo.com"),
+                eq("Ticket GestoPago #31"),
+                texto.capture());
+        assertThat(texto.getValue())
                 .contains("Estado: Rechazado")
                 .contains("Motivo: El proveedor rechazó el pago")
                 .contains("código del proveedor: 05")

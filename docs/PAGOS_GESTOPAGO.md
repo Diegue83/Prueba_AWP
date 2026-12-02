@@ -42,13 +42,16 @@ GET /pagos/{id}  consulta el estatus de un pago propio (para los 202)
 
 Cuando el pago termina, se envía por correo un ticket al email registrado por el cliente, tanto si
 el proveedor lo aplicó como si lo rechazó. El envío se realiza después de resolver el pago y los
-errores del SMTP se registran sin cambiar el resultado ni el reembolso. Los reintentos con la misma
+errores de Resend se registran sin cambiar el resultado ni el reembolso. Los reintentos con la misma
 clave de idempotencia no vuelven a enviar un segundo correo.
 
-Para habilitarlo, configurar `TICKETS_EMAIL_ENABLED=true`, `TICKETS_EMAIL_FROM`, `MAIL_HOST`,
-`MAIL_PORT`, `MAIL_USERNAME` y `MAIL_PASSWORD` en el entorno del backend. STARTTLS y autenticación
-SMTP están habilitados por defecto; se pueden ajustar con `MAIL_SMTP_STARTTLS` y `MAIL_SMTP_AUTH`.
-Sin esta configuración, el ticket sigue disponible en la app y el envío por correo queda deshabilitado.
+Para habilitar los tickets, configurar `TICKETS_EMAIL_ENABLED=true`, `RESEND_API_KEY` y
+`RESEND_FROM` en el entorno del backend. El remitente debe estar verificado en Resend.
+`RESEND_API_URL` puede cambiarse para pruebas; por defecto usa `https://api.resend.com`.
+El correo de verificación del despliegue se envía al iniciar la aplicación y se puede deshabilitar
+con `DEPLOY_EMAIL_TEST_ENABLED=false`; `DEPLOY_EMAIL_TEST_FROM` permite usar un remitente distinto.
+En Render, definir estas variables en la configuración del servicio, no en `.env`.
+Sin configurar Resend, el ticket sigue disponible en la app y el envío por correo queda deshabilitado.
 
 ### Segundo factor (TOTP)
 | Endpoint | Qué hace |

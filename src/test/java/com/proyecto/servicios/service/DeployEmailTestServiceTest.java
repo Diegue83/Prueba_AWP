@@ -1,44 +1,43 @@
 package com.proyecto.servicios.service;
 
 import com.proyecto.servicios.service.impl.DeployEmailTestService;
-import jakarta.mail.Session;
-import jakarta.mail.internet.MimeMessage;
+import com.proyecto.servicios.service.impl.ResendEmailService;
 import org.junit.jupiter.api.Test;
-import org.springframework.mail.javamail.JavaMailSender;
 
-import java.util.Properties;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 class DeployEmailTestServiceTest {
 
     @Test
-    void enviaCorreoDePruebaAlIniciarLaAplicacion() throws Exception {
-        JavaMailSender mailSender = mock(JavaMailSender.class);
-        MimeMessage mensaje = new MimeMessage(Session.getInstance(new Properties()));
-        when(mailSender.createMimeMessage()).thenReturn(mensaje);
-        DeployEmailTestService servicio = new DeployEmailTestService(mailSender, true, "deploy@gestopago.example");
+    void enviaCorreoDePruebaAlIniciarLaAplicacion() {
+        ResendEmailService resendEmailService = mock(ResendEmailService.class);
+        DeployEmailTestService servicio = new DeployEmailTestService(
+                resendEmailService, true, "deploy@gestopago.example");
 
         servicio.enviarCorreoDePrueba();
 
-        verify(mailSender).send(mensaje);
-        assertThat(mensaje.getSubject()).isEqualTo("Prueba de envío de correo - GestoPago");
-        assertThat(mensaje.getRecipients(MimeMessage.RecipientType.TO)[0].toString())
-                .isEqualTo("4181180400d@gmail.com");
-        assertThat(mensaje.getContent().toString()).contains("El envío de correos funciona");
+        verify(resendEmailService).enviarCorreo(
+                eq("deploy@gestopago.example"),
+                eq("4181180400d@gmail.com"),
+                eq("Prueba de envío de correo - GestoPago"),
+                eq("El envío de correos funciona. La aplicación GestoPago inició correctamente."));
     }
 
     @Test
     void noEnviaCorreoCuandoLaFuncionEstaDeshabilitada() {
-        JavaMailSender mailSender = mock(JavaMailSender.class);
-        DeployEmailTestService servicio = new DeployEmailTestService(mailSender, false, "deploy@gestopago.example");
+        ResendEmailService resendEmailService = mock(ResendEmailService.class);
+        DeployEmailTestService servicio = new DeployEmailTestService(
+                resendEmailService, false, "deploy@gestopago.example");
 
         servicio.enviarCorreoDePrueba();
 
-        verify(mailSender, never()).send(org.mockito.ArgumentMatchers.any(MimeMessage.class));
+        verify(resendEmailService, never()).enviarCorreo(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString());
     }
 }

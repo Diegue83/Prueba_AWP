@@ -6,15 +6,11 @@ import com.proyecto.servicios.entity.pagos.Pago;
 import com.proyecto.servicios.enums.EstatusPago;
 import com.proyecto.servicios.repositorys.gestopago.GestoPagoProductRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
-import org.springframework.mail.MailException;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
@@ -28,18 +24,18 @@ public class TicketCorreoService {
 
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
-    private final JavaMailSender mailSender;
+    private final ResendEmailService resendEmailService;
     private final CuentaRepository cuentaRepository;
     private final GestoPagoProductRepository productRepository;
     private final boolean habilitado;
     private final String remitente;
 
-    public TicketCorreoService(JavaMailSender mailSender,
+    public TicketCorreoService(ResendEmailService resendEmailService,
                                CuentaRepository cuentaRepository,
                                GestoPagoProductRepository productRepository,
                                @Value("${tickets.correo.habilitado:false}") boolean habilitado,
                                @Value("${tickets.correo.remitente:}") String remitente) {
-        this.mailSender = mailSender;
+        this.resendEmailService = resendEmailService;
         this.cuentaRepository = cuentaRepository;
         this.productRepository = productRepository;
         this.habilitado = habilitado;
@@ -68,18 +64,13 @@ public class TicketCorreoService {
                 return;
             }
             GestoPagoProduct producto = productRepository.findById(pago.getIdProducto()).orElse(null);
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mensaje, false, "UTF-8");
-            helper.setFrom(remitente);
-            helper.setTo(correo);
-            helper.setSubject("Ticket GestoPago #" + pago.getId());
-            helper.setText(textoTicket(pago, producto), false);
-            mailSender.send(mensaje);
+            resendEmailService.enviarCorreo(remitente, correo,
+                    "Ticket GestoPago #" + pago.getId(), textoTicket(pago, producto));
             log.info("Ticket enviado por correo idPago={} clienteId={} estatus={}",
                     pago.getId(), pago.getClienteId(), pago.getEstatus());
-        } catch (DataAccessException | MailException | MessagingException e) {
-            log.error("No se pudo enviar el ticket por correo idPago={} ({})",
-                    pago.getId(), e.getClass().getSimpleName());
+        } catch (DataAccessException | RestClientException | IllegalStateException e) {
+            log.error("No se pudo enviar el ticket por correo idPago={}: {}",
+                    pago.getId(), e.getMessage());
         }
     }
 
