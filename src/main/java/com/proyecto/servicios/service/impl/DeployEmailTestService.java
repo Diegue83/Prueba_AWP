@@ -12,14 +12,14 @@ import org.springframework.web.client.RestClientException;
 public class DeployEmailTestService {
 
     private static final String DESTINATARIO = "4181180400d@gmail.com";
-    private final ResendEmailService resendEmailService;
+    private final BrevoEmailService brevoEmailService;
     private final boolean habilitado;
     private final String remitente;
 
-    public DeployEmailTestService(ResendEmailService resendEmailService,
+    public DeployEmailTestService(BrevoEmailService brevoEmailService,
                                   @Value("${deploy.email-test.enabled:true}") boolean habilitado,
                                   @Value("${deploy.email-test.from:}") String remitente) {
-        this.resendEmailService = resendEmailService;
+        this.brevoEmailService = brevoEmailService;
         this.habilitado = habilitado;
         this.remitente = remitente;
     }
@@ -31,12 +31,12 @@ public class DeployEmailTestService {
             return;
         }
         if (remitente.isBlank()) {
-            log.error("No se envió el correo de prueba del despliegue: falta configurar DEPLOY_EMAIL_TEST_FROM o RESEND_FROM");
+            log.error("No se envió el correo de prueba del despliegue: falta configurar DEPLOY_EMAIL_TEST_FROM o BREVO_SENDER_EMAIL");
             return;
         }
 
         try {
-            resendEmailService.enviarCorreo(remitente, DESTINATARIO,
+            brevoEmailService.enviarCorreo(remitente, DESTINATARIO,
                     "Prueba de envío de correo - GestoPago",
                     "El envío de correos funciona. La aplicación GestoPago inició correctamente.");
             log.info("Correo de prueba del despliegue enviado a {}", DESTINATARIO);

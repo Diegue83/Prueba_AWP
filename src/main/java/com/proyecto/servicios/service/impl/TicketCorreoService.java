@@ -24,18 +24,18 @@ public class TicketCorreoService {
 
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
-    private final ResendEmailService resendEmailService;
+    private final BrevoEmailService brevoEmailService;
     private final CuentaRepository cuentaRepository;
     private final GestoPagoProductRepository productRepository;
     private final boolean habilitado;
     private final String remitente;
 
-    public TicketCorreoService(ResendEmailService resendEmailService,
+    public TicketCorreoService(BrevoEmailService brevoEmailService,
                                CuentaRepository cuentaRepository,
                                GestoPagoProductRepository productRepository,
                                @Value("${tickets.correo.habilitado:false}") boolean habilitado,
                                @Value("${tickets.correo.remitente:}") String remitente) {
-        this.resendEmailService = resendEmailService;
+        this.brevoEmailService = brevoEmailService;
         this.cuentaRepository = cuentaRepository;
         this.productRepository = productRepository;
         this.habilitado = habilitado;
@@ -64,7 +64,7 @@ public class TicketCorreoService {
                 return;
             }
             GestoPagoProduct producto = productRepository.findById(pago.getIdProducto()).orElse(null);
-            resendEmailService.enviarCorreo(remitente, correo,
+            brevoEmailService.enviarCorreo(remitente, correo,
                     "Ticket GestoPago #" + pago.getId(), textoTicket(pago, producto));
             log.info("Ticket enviado por correo idPago={} clienteId={} estatus={}",
                     pago.getId(), pago.getClienteId(), pago.getEstatus());

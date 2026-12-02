@@ -1,7 +1,7 @@
 package com.proyecto.servicios.service;
 
 import com.proyecto.servicios.service.impl.DeployEmailTestService;
-import com.proyecto.servicios.service.impl.ResendEmailService;
+import com.proyecto.servicios.service.impl.BrevoEmailService;
 import org.junit.jupiter.api.Test;
 
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,13 +13,13 @@ class DeployEmailTestServiceTest {
 
     @Test
     void enviaCorreoDePruebaAlIniciarLaAplicacion() {
-        ResendEmailService resendEmailService = mock(ResendEmailService.class);
+        BrevoEmailService brevoEmailService = mock(BrevoEmailService.class);
         DeployEmailTestService servicio = new DeployEmailTestService(
-                resendEmailService, true, "deploy@gestopago.example");
+                brevoEmailService, true, "deploy@gestopago.example");
 
         servicio.enviarCorreoDePrueba();
 
-        verify(resendEmailService).enviarCorreo(
+        verify(brevoEmailService).enviarCorreo(
                 eq("deploy@gestopago.example"),
                 eq("4181180400d@gmail.com"),
                 eq("Prueba de envío de correo - GestoPago"),
@@ -28,13 +28,13 @@ class DeployEmailTestServiceTest {
 
     @Test
     void noEnviaCorreoCuandoLaFuncionEstaDeshabilitada() {
-        ResendEmailService resendEmailService = mock(ResendEmailService.class);
+        BrevoEmailService brevoEmailService = mock(BrevoEmailService.class);
         DeployEmailTestService servicio = new DeployEmailTestService(
-                resendEmailService, false, "deploy@gestopago.example");
+                brevoEmailService, false, "deploy@gestopago.example");
 
         servicio.enviarCorreoDePrueba();
 
-        verify(resendEmailService, never()).enviarCorreo(
+        verify(brevoEmailService, never()).enviarCorreo(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),

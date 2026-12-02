@@ -1,6 +1,6 @@
 package com.proyecto.servicios.externo;
 
-import com.proyecto.servicios.service.impl.ResendEmailService;
+import com.proyecto.servicios.service.impl.BrevoEmailService;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,31 +14,31 @@ import org.springframework.web.client.RestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("externo")
-@SpringJUnitConfig(ResendEmailApiIntegrationTest.ResendTestConfiguration.class)
+@SpringJUnitConfig(BrevoEmailApiIntegrationTest.BrevoTestConfiguration.class)
 @TestPropertySource(locations = "file:.env")
-class ResendEmailApiIntegrationTest {
+class BrevoEmailApiIntegrationTest {
 
     private static final String DESTINATARIO = "4181180400d@gmail.com";
 
     @Autowired
-    private ResendEmailService resendEmailService;
+    private BrevoEmailService brevoEmailService;
 
-    @Value("${RESEND_FROM:${TICKETS_EMAIL_FROM:}}")
+    @Value("${BREVO_SENDER_EMAIL:${TICKETS_EMAIL_FROM:}}")
     private String remitente;
 
     @Test
-    void enviaCorreoRealUsandoResendApi() {
+    void enviaCorreoRealUsandoBrevoApi() {
         assertThat(remitente).isNotBlank();
 
-        resendEmailService.enviarCorreo(
+        brevoEmailService.enviarCorreo(
                 remitente,
                 DESTINATARIO,
                 "Prueba de envío de correo - GestoPago",
-                "Prueba de envío usando la API de Resend.");
+                "Prueba de envío usando la API de Brevo.");
     }
 
     @Configuration(proxyBeanMethods = false)
-    static class ResendTestConfiguration {
+    static class BrevoTestConfiguration {
 
         @Bean
         RestClient.Builder restClientBuilder() {
@@ -46,11 +46,12 @@ class ResendEmailApiIntegrationTest {
         }
 
         @Bean
-        ResendEmailService resendEmailService(
+        BrevoEmailService brevoEmailService(
                 RestClient.Builder builder,
-                @Value("${RESEND_API_URL:https://api.resend.com}") String apiUrl,
-                @Value("${RESEND_API_KEY:}") String apiKey) {
-            return new ResendEmailService(builder, apiUrl, apiKey);
+                @Value("${BREVO_API_URL:https://api.brevo.com/v3}") String apiUrl,
+                @Value("${BREVO_API_KEY:}") String apiKey,
+                @Value("${BREVO_SENDER_NAME:GestoPago}") String senderName) {
+            return new BrevoEmailService(builder, apiUrl, apiKey, senderName);
         }
     }
 }

@@ -7,7 +7,7 @@ import com.proyecto.servicios.entity.pagos.Pago;
 import com.proyecto.servicios.enums.EstatusPago;
 import com.proyecto.servicios.repositorys.gestopago.GestoPagoProductRepository;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
-import com.proyecto.servicios.service.impl.ResendEmailService;
+import com.proyecto.servicios.service.impl.BrevoEmailService;
 import com.proyecto.servicios.service.impl.TicketCorreoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 class TicketCorreoServiceTest {
 
     @Mock
-    private ResendEmailService resendEmailService;
+    private BrevoEmailService brevoEmailService;
     @Mock
     private CuentaRepository cuentaRepository;
     @Mock
@@ -44,7 +44,7 @@ class TicketCorreoServiceTest {
 
     @BeforeEach
     void preparar() {
-        servicio = new TicketCorreoService(resendEmailService, cuentaRepository, productRepository,
+        servicio = new TicketCorreoService(brevoEmailService, cuentaRepository, productRepository,
                 true, "tickets@gestopago.example");
         when(cuentaRepository.buscarPorNumero("1000000001")).thenReturn(Optional.of(cuenta));
         when(cuenta.getCliente()).thenReturn(cliente);
@@ -79,7 +79,7 @@ class TicketCorreoServiceTest {
         servicio.enviarTicket(pago, "1000000001");
 
         org.mockito.ArgumentCaptor<String> texto = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(resendEmailService).enviarCorreo(
+        verify(brevoEmailService).enviarCorreo(
                 eq("tickets@gestopago.example"),
                 eq("cliente@correo.com"),
                 eq("Ticket GestoPago #31"),
