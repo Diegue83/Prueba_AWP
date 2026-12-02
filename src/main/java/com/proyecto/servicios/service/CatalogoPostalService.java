@@ -19,20 +19,14 @@ import java.util.concurrent.ConcurrentMap;
 @Service
 public class CatalogoPostalService {
 
-    private static final String MENSAJE_NO_CONFIGURADO =
-            "La búsqueda postal no está disponible por el momento. Puedes capturar el domicilio manualmente.";
-
-    private final String token;
     private final RestClient cliente;
     private final ConcurrentMap<String, CodigoPostalResponse> cache = new ConcurrentHashMap<>();
 
     public CatalogoPostalService(
             RestClient.Builder builder,
-            @Value("${copomex.url:https://api.copomex.com}") String url,
-            @Value("${copomex.token:}") String token,
-            @Value("${copomex.connect-timeout-ms:3000}") int connectTimeoutMs,
-            @Value("${copomex.read-timeout-ms:5000}") int readTimeoutMs) {
-        this.token = token;
+            @Value("${postali.url:https://postali.app}") String url,
+            @Value("${postali.connect-timeout-ms:3000}") int connectTimeoutMs,
+            @Value("${postali.read-timeout-ms:5000}") int readTimeoutMs) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofMillis(connectTimeoutMs));
         requestFactory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
@@ -46,25 +40,16 @@ public class CatalogoPostalService {
                     "CODIGO_POSTAL_INVALIDO",
                     "El código postal debe contener exactamente 5 dígitos.");
         }
-        if (token.isBlank()) {
-            throw new CatalogoPostalException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "CATALOGO_POSTAL_NO_CONFIGURADO",
-                    MENSAJE_NO_CONFIGURADO);
-        }
         return cache.computeIfAbsent(codigoPostal, this::consultarProveedor);
     }
 
     private CodigoPostalResponse consultarProveedor(String codigoPostal) {
         try {
             JsonNode raiz = cliente.get()
-                    .uri(uri -> uri.path("/query/info_cp/{codigoPostal}")
-                            .queryParam("type", "simplified")
-                            .queryParam("token", token)
-                            .build(codigoPostal))
+                    .uri(uri -> uri.path("/api/v1/mx/cp/{codigoPostal}").build(codigoPostal))
                     .retrieve()
                     .body(JsonNode.class);
-            return convertirRespuesta(codigoPostal, raiz);
+            return convertirRespuesta(raiz);
         } catch (CatalogoPostalException e) {
             throw e;
         } catch (RestClientException e) {
@@ -75,38 +60,31 @@ public class CatalogoPostalService {
         }
     }
 
-    private CodigoPostalResponse convertirRespuesta(String codigoPostal, JsonNode raiz) {
-        JsonNode resultado = raiz;
-        if (resultado != null && resultado.isArray()) {
-            resultado = resultado.isEmpty() ? null : resultado.get(0);
-        }
-        if (resultado == null) {
+    private CodigoPostalResponse convertirRespuesta(JsonNode raiz) {
+        if (raiz == null || !raiz.isObject()) {
             throw new CatalogoPostalException(
                     HttpStatus.NOT_FOUND,
                     "CODIGO_POSTAL_NO_ENCONTRADO",
                     "No encontramos información para ese código postal. Verifícalo e intenta de nuevo.");
         }
-        if (resultado.path("error").asBoolean(true)) {
+        String cp = raiz.path("cp").asText("");
+        String municipio = raiz.path("municipio").asText("");
+        String estado = raiz.path("estado").asText("");
+        JsonNode asentamientos = raiz.path("asentamientos");
+        if (cp.isBlank() || municipio.isBlank() || estado.isBlank() || !asentamientos.isArray()) {
             throw new CatalogoPostalException(
                     HttpStatus.BAD_GATEWAY,
                     "CATALOGO_POSTAL_RESPUESTA_INVALIDA",
                     "El catálogo postal no pudo completar la consulta. Intenta de nuevo más tarde.");
         }
 
-        JsonNode datos = resultado.path("response");
-        if (datos.isMissingNode() || datos.isNull()) {
-            throw new CatalogoPostalException(
-                    HttpStatus.NOT_FOUND,
-                    "CODIGO_POSTAL_NO_ENCONTRADO",
-                    "No encontramos información para ese código postal. Verifícalo e intenta de nuevo.");
-        }
-
         List<String> colonias = new ArrayList<>();
-        JsonNode asentamientos = datos.path("asentamiento");
-        if (asentamientos.isArray()) {
-            asentamientos.forEach(colonia -> agregarColonia(colonias, colonia.asText()));
-        } else if (asentamientos.isTextual()) {
-            agregarColonia(colonias, asentamientos.asText());
+        String ciudad = "";
+        for (JsonNode asentamiento : asentamientos) {
+            agregarColonia(colonias, asentamiento.path("nombre").asText(""));
+            if (ciudad.isBlank()) {
+                ciudad = asentamiento.path("ciudad").asText("");
+            }
         }
         if (colonias.isEmpty()) {
             throw new CatalogoPostalException(
@@ -116,11 +94,11 @@ public class CatalogoPostalService {
         }
 
         return new CodigoPostalResponse(
-                datos.path("cp").asText(codigoPostal),
-                datos.path("municipio").asText(""),
-                datos.path("ciudad").asText(""),
-                datos.path("estado").asText(""),
-                datos.path("pais").asText("México"),
+                cp,
+                municipio,
+                ciudad,
+                estado,
+                "México",
                 List.copyOf(colonias));
     }
 

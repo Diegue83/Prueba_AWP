@@ -10,7 +10,7 @@ consumir **los mismos endpoints**, así que un usuario entra con las mismas cred
 App Flutter / Front web  ──HTTPS + JWT──▶  Backend Spring (este repo)  ──AES + JWT GestoPago──▶  PuntoRed
                                               │  PostgreSQL (clientes, cuentas, pagos, catálogo)
                                               └─ Redis (caché del catálogo y del límite de descargas)
-Backend Spring ──solo código postal──▶ API Copomex
+Backend Spring ──solo código postal──▶ Postali.app
 ```
 
 Las credenciales de PuntoRed (distribuidor, dispositivo, llave AES) **solo viven en el backend**,
@@ -36,7 +36,7 @@ Navegación: `go_router` con `StatefulShellRoute` (barra inferior en teléfono, 
 | Autenticación | `POST /login` | Inicia sesión; devuelve JWT, vigencia y número de cuenta |
 | Registro | `POST /clientes` | Alta del cliente y apertura de su cuenta |
 | Registro | `GET /nacionalidades` | Catálogo para el formulario de alta |
-| Registro | `GET /catalogos/codigos-postales/{cp}` | Estado, municipio, ciudad y colonias vía Copomex |
+| Registro | `GET /catalogos/codigos-postales/{cp}` | Estado, municipio, ciudad y colonias vía Postali.app |
 | Catálogo | `GET /productos` | Catálogo real de GestoPago (servido desde PostgreSQL/Redis) |
 | Catálogo | `GET /productos/servicios/{id}/logo` | Logotipo del proveedor (PuntoRed `images/gestopago/servicios/{id}.png`) |
 | Catálogo | `GET /productos/servicios/{id}/ayuda-referencia` | Imagen de ayuda de la referencia (PuntoRed `referencias/{id}.jpg`) |
@@ -99,10 +99,9 @@ flutter run -d chrome
   (`http://10.0.2.2:8091` en el emulador de Android).
 - En el backend, `CORS_ORIGENES` lista los orígenes web permitidos (por omisión `localhost` y
   `127.0.0.1` en cualquier puerto). La app móvil no necesita CORS.
-- Configura `COPOMEX_TOKEN` únicamente en el entorno del backend para habilitar la búsqueda postal
-  ([documentación de Copomex](https://api.copomex.com/documentacion/); el proveedor requiere un token
-  activo y consume créditos por consulta). El backend envía a Copomex solo el código postal consultado
-  y mantiene la respuesta en caché; nunca expone el token a la app. La migración
+- La búsqueda postal usa [Postali.app](https://postali.app/api) sin token ni credenciales. El backend
+  consulta solo el código postal mediante `/api/v1/mx/cp/{cp}` y mantiene la respuesta en caché.
+  `POSTALI_URL` permite cambiar el host si hace falta. La migración
   `V8__domicilios_ciudad.sql` agrega la ciudad al domicilio.
 - Para pagar, el cliente debe activar antes su código de seguridad en **Mi cuenta → Código de seguridad**.
 
