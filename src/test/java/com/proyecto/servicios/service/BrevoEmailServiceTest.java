@@ -43,7 +43,8 @@ class BrevoEmailServiceTest {
                           },
                           "to": [{"email": "cliente@correo.com"}],
                           "subject": "Prueba",
-                          "textContent": "El correo funciona"
+                          "textContent": "El correo funciona",
+                          "htmlContent": "<p>El correo funciona</p>"
                         }
                         """))
                 .andRespond(withSuccess("{\"messageId\":\"email_test_id\"}", MediaType.APPLICATION_JSON));
@@ -52,7 +53,8 @@ class BrevoEmailServiceTest {
                 "GestoPago <correo@dominio-verificado.com>",
                 "cliente@correo.com",
                 "Prueba",
-                "El correo funciona");
+                "El correo funciona",
+                "<p>El correo funciona</p>");
 
         assertThat(messageId).isEqualTo("email_test_id");
         server.verify();

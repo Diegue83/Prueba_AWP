@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service.impl;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,11 @@ public class BrevoEmailService {
     }
 
     public String enviarCorreo(String remitente, String destinatario, String asunto, String texto) {
+        return enviarCorreo(remitente, destinatario, asunto, texto, null);
+    }
+
+    public String enviarCorreo(String remitente, String destinatario, String asunto,
+                               String texto, String html) {
         if (apiKey.isBlank()) {
             throw new IllegalStateException("Falta configurar BREVO_API_KEY");
         }
@@ -43,7 +49,8 @@ public class BrevoEmailService {
                         sender,
                         List.of(new Recipient(destinatario)),
                         asunto,
-                        texto))
+                        texto,
+                        html))
                 .retrieve()
                 .body(BrevoResponse.class);
         if (response == null || response.messageId() == null || response.messageId().isBlank()) {
@@ -67,7 +74,9 @@ public class BrevoEmailService {
     private record Recipient(String email) {
     }
 
-    private record EmailRequest(Sender sender, List<Recipient> to, String subject, String textContent) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record EmailRequest(Sender sender, List<Recipient> to, String subject,
+                                String textContent, String htmlContent) {
     }
 
     private record BrevoResponse(String messageId) {

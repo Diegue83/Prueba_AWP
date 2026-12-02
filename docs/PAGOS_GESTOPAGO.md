@@ -49,6 +49,8 @@ Para habilitar los tickets, configurar `TICKETS_EMAIL_ENABLED=true`, `BREVO_API_
 `BREVO_SENDER_EMAIL` en el entorno del backend. El remitente debe estar verificado en Brevo.
 `BREVO_SENDER_NAME` es opcional y por defecto es `GestoPago`.
 `BREVO_API_URL` puede cambiarse para pruebas; por defecto usa `https://api.brevo.com/v3`.
+El ticket se entrega como HTML adaptable, con una alternativa en texto plano para clientes de correo
+que no muestran HTML.
 El correo de verificación del despliegue se envía al iniciar la aplicación y se puede deshabilitar
 con `DEPLOY_EMAIL_TEST_ENABLED=false`; `DEPLOY_EMAIL_TEST_FROM` permite usar un email remitente distinto.
 Una respuesta aceptada por la API no confirma la entrega; revisar el evento `delivered`, `error` o

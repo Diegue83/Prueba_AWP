@@ -50,7 +50,7 @@ class TicketCorreoServiceTest {
         when(cuenta.getCliente()).thenReturn(cliente);
         when(cliente.getCorreo()).thenReturn("cliente@correo.com");
         when(productRepository.findById(14302)).thenReturn(Optional.of(producto));
-        when(producto.getServicio()).thenReturn("Telefonía");
+        when(producto.getServicio()).thenReturn("Telefonía <img src=x>");
         when(producto.getProducto()).thenReturn("Recarga 100");
         when(producto.getLeyenda()).thenReturn("Aclaraciones: 800 123 4567");
     }
@@ -79,15 +79,21 @@ class TicketCorreoServiceTest {
         servicio.enviarTicket(pago, "1000000001");
 
         org.mockito.ArgumentCaptor<String> texto = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.ArgumentCaptor<String> html = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(brevoEmailService).enviarCorreo(
                 eq("tickets@gestopago.example"),
                 eq("cliente@correo.com"),
                 eq("Ticket GestoPago #31"),
-                texto.capture());
+                texto.capture(),
+                html.capture());
         assertThat(texto.getValue())
                 .contains("Estado: Rechazado")
+                .contains("Servicio: Telefonía <img src=x>")
                 .contains("Motivo: El proveedor rechazó el pago")
                 .contains("código del proveedor: 05")
                 .contains("Aclaraciones: 800 123 4567");
+        assertThat(html.getValue())
+                .contains("Ticket de pago", "Estado: Rechazado", "Total", "&lt;img src=x&gt;")
+                .doesNotContain("<img src=x>");
     }
 }
