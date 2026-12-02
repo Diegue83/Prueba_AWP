@@ -18,7 +18,7 @@ import '../../shared/widgets/estados.dart';
 import '../../shared/widgets/logo_servicio.dart';
 import 'flujo_pago.dart';
 
-/// Paso 2: resumen, código de segundo factor y confirmación explícita antes de cobrar.
+/// Paso 2: resumen, código de segundo factor y autorización explícita del cargo.
 class ConfirmacionPage extends StatefulWidget {
   const ConfirmacionPage({super.key, required this.flujo});
 
@@ -101,31 +101,6 @@ class _ConfirmacionPageState extends State<ConfirmacionPage> {
       );
       return;
     }
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.payments_outlined),
-        title: const Text('¿Confirmas el pago?'),
-        content: Text(
-          'Se cargarán ${Formato.moneda(_flujo.total)} a tu cuenta para pagar '
-          '${_flujo.producto.servicio}${_flujo.referencia == null ? '' : ' (${_flujo.referencia})'}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Pagar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmado != true || !mounted) {
-      return;
-    }
-
     final sesion = context.read<SessionController>().sesion!;
     final codigo = conHuella
         ? await context.read<AutorizacionBiometrica>().codigoParaPagar(
@@ -438,25 +413,77 @@ class _Resumen extends StatelessWidget {
             _Fila('Importe', Formato.moneda(flujo.monto)),
             _Fila('Comisión', Formato.moneda(flujo.comision)),
             const Divider(height: 24),
-            _Fila(
-              'Total a cargar',
-              Formato.moneda(flujo.total),
-              destacado: true,
-            ),
+            _Fila('Total a pagar', Formato.moneda(flujo.total), total: true),
             _Fila('Cuenta de cargo', Formato.enmascarar(numeroCuenta)),
             FutureBuilder<Saldo>(
               future: saldo,
               builder: (context, foto) {
                 final valor = foto.data?.saldo;
                 final insuficiente = valor != null && valor < flujo.total;
-                return _Fila(
-                  'Saldo disponible',
-                  foto.hasError
-                      ? 'No disponible'
-                      : (valor == null
-                            ? 'Consultando…'
-                            : Formato.moneda(valor)),
-                  color: insuficiente ? tema.colorScheme.error : null,
+                final color = foto.hasError || insuficiente
+                    ? tema.colorScheme.error
+                    : tema.colorScheme.primary;
+                final (icono, estado) = foto.hasError
+                    ? (
+                        Icons.info_outline,
+                        'No se pudo consultar el saldo. No es posible continuar.',
+                      )
+                    : valor == null
+                    ? (Icons.hourglass_top, 'Consultando saldo…')
+                    : insuficiente
+                    ? (
+                        Icons.cancel_outlined,
+                        'Saldo insuficiente para cubrir el total.',
+                      )
+                    : (Icons.check_circle_outline, 'Saldo suficiente');
+                return Column(
+                  children: [
+                    _Fila(
+                      'Saldo disponible',
+                      foto.hasError
+                          ? 'No disponible'
+                          : (valor == null
+                                ? 'Consultando…'
+                                : Formato.moneda(valor)),
+                      color: foto.hasError || insuficiente ? color : null,
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: foto.hasError || insuficiente
+                            ? tema.colorScheme.errorContainer
+                            : tema.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            icono,
+                            size: 19,
+                            color: foto.hasError || insuficiente
+                                ? tema.colorScheme.onErrorContainer
+                                : tema.colorScheme.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              estado,
+                              style: tema.textTheme.bodySmall?.copyWith(
+                                color: foto.hasError || insuficiente
+                                    ? tema.colorScheme.onErrorContainer
+                                    : tema.colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -468,21 +495,28 @@ class _Resumen extends StatelessWidget {
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila(this.etiqueta, this.valor, {this.destacado = false, this.color});
+  const _Fila(
+    this.etiqueta,
+    this.valor, {
+    this.destacado = false,
+    this.total = false,
+    this.color,
+  });
 
   final String etiqueta;
   final String valor;
   final bool destacado;
+  final bool total;
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final estilo = destacado
-        ? tema.textTheme.titleMedium
-        : tema.textTheme.bodyMedium;
+    final estilo = total
+        ? tema.textTheme.headlineSmall
+        : (destacado ? tema.textTheme.titleMedium : tema.textTheme.bodyMedium);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: total ? 7 : 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -490,7 +524,10 @@ class _Fila extends StatelessWidget {
             child: Text(
               etiqueta,
               style: tema.textTheme.bodyMedium?.copyWith(
-                color: tema.colorScheme.onSurfaceVariant,
+                color: total
+                    ? tema.colorScheme.onSurface
+                    : tema.colorScheme.onSurfaceVariant,
+                fontWeight: total ? FontWeight.w700 : null,
               ),
             ),
           ),
@@ -499,7 +536,9 @@ class _Fila extends StatelessWidget {
             child: Text(
               valor,
               textAlign: TextAlign.end,
-              style: estilo?.copyWith(color: color),
+              style: estilo?.copyWith(
+                color: color ?? (total ? tema.colorScheme.primary : null),
+              ),
             ),
           ),
         ],
@@ -528,15 +567,32 @@ class _ErrorPago extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: sinRespuesta ? const Color(0xFFFFF1CC) : colores.errorContainer,
-        borderRadius: BorderRadius.circular(16),
+        color: sinRespuesta
+            ? colores.tertiaryContainer
+            : colores.errorContainer,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+            titulo,
+            style: TextStyle(
+              color: sinRespuesta
+                  ? colores.onTertiaryContainer
+                  : colores.onErrorContainer,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(detalle),
+          Text(
+            detalle,
+            style: TextStyle(
+              color: sinRespuesta
+                  ? colores.onTertiaryContainer
+                  : colores.onErrorContainer,
+            ),
+          ),
           if (sinRespuesta)
             TextButton.icon(
               onPressed: () => context.go(Rutas.historial),

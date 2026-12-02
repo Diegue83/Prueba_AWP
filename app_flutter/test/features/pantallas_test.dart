@@ -43,6 +43,25 @@ void main() {
     sesion.dispose();
   });
 
+  testWidgets('el login adapta su composición a escritorio', (tester) async {
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final sesion = SessionController(almacen: AlmacenEnMemoria());
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: sesion,
+        child: const MaterialApp(home: LoginPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tus pagos, con claridad y control.'), findsOneWidget);
+    expect(find.text('Accede a tu cuenta para continuar.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    sesion.dispose();
+  });
+
   testWidgets('el login redirige a activar 2FA antes de permitir usar la app', (
     tester,
   ) async {

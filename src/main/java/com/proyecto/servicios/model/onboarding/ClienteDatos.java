@@ -83,7 +83,6 @@ public abstract class ClienteDatos extends SolicitudEstricta {
     @Pattern(regexp = "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]++(?: [A-Za-zÁÉÍÓÚÜÑáéíóúüñ]++)*+$",
             message = "ocupacion: solo admite letras y espacios")
     private String ocupacion;
-    @NotBlank(message = "empresa: es obligatoria")
     @Size(min = 2, max = 80, message = "empresa: debe tener entre 2 y 80 caracteres")
     @Pattern(regexp = "^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .,#&'/-]+$",
             message = "empresa: solo admite letras, números, espacios y signos . , # & ' / -")

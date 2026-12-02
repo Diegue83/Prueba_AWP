@@ -97,8 +97,7 @@ flutter run -d chrome
 - Para desarrollo local, define `API_BASE_URL` al compilar, por ejemplo:
   `flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8091`
   (`http://10.0.2.2:8091` en el emulador de Android).
-- En el backend, `CORS_ORIGENES` lista los orígenes web permitidos (por omisión `localhost` y
-  `127.0.0.1` en cualquier puerto). La app móvil no necesita CORS.
+- En el backend, CORS está abierto a cualquier origen, método y encabezado.
 - La búsqueda postal usa [Postali.app](https://postali.app/api) sin token ni credenciales. El backend
   consulta solo el código postal mediante `/api/v1/mx/cp/{cp}` y mantiene la respuesta en caché.
   `POSTALI_URL` permite cambiar el host si hace falta. La migración

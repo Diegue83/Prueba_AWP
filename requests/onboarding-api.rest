@@ -127,6 +127,16 @@ Content-Type: application/json
 
 > {% client.test("POST /cuentas/saldo consulta el saldo", function() { client.assert(response.status === 200, "Esperado HTTP 200"); }); %}
 
+### 7b. Acreditar saldo de prueba (solo perfiles dev/test; nunca usar en producción)
+POST {{baseUrl}}/dev/cuentas/saldo
+Authorization: Bearer {{iniciarSesion.response.body.datos.token}}
+Content-Type: application/json
+
+{
+  "numeroCuenta": "{{crearCliente.response.body.datos.cuenta.numeroCuenta}}",
+  "monto": 100.00
+}
+
 ### 8. Listar nacionalidades
 GET {{baseUrl}}/nacionalidades
 

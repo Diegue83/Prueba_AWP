@@ -143,7 +143,7 @@ Script de creación: `../src/main/resources/db/migration/V2__onboarding_clientes
 | domicilio.estado / pais | Obligatorios, solo letras, 2 a 50 |
 | domicilio.codigoPostal | Obligatorio, exactamente 5 dígitos |
 | ocupacion | Obligatoria, solo letras, 2 a 60 |
-| empresa | Obligatoria, 2 a 80 |
+| empresa | Obligatoria, 2 a 80; opcional para Estudiante y Desempleado |
 | ingresoMensual | Obligatorio, mayor a cero, máximo 2 decimales y 10 enteros |
 | contrasena (alta) | Obligatoria, 8 a 72, sin espacios, con mayúscula, minúscula y dígito |
 | id (cuerpo) | Entero positivo |
@@ -174,6 +174,7 @@ Script de creación: `../src/main/resources/db/migration/V2__onboarding_clientes
 | POST | `/cuentas/consulta` | Busca cuentas combinando los filtros del body | 200 |
 | GET | `/cuentas/activas` | Cuentas activas | 200 |
 | POST | `/cuentas/saldo` | Saldo por número recibido en el body | 200 |
+| POST | `/dev/cuentas/saldo` | Acredita saldo de prueba a una cuenta propia (solo perfiles `dev` o `test`, nunca junto con `prod`) | 200 |
 | POST | `/nacionalidades/consulta` | Verifica una nacionalidad mediante el body | 200 |
 | POST | `/login` | Inicio de sesión con correo y contraseña | 200 |
 
@@ -182,6 +183,14 @@ en el login. La búsqueda de clientes limita resultados al titular autenticado; 
 verifican que el `id` del body corresponda a ese titular. La ausencia de token,
 un token inválido o expirado responden `401 NO_AUTENTICADO`. Los endpoints de listados de clientes
 y cuentas requieren token; las cuentas listadas corresponden únicamente al titular autenticado.
+
+`POST /dev/cuentas/saldo` requiere el perfil `dev` o `test` sin los perfiles `prod` o `production` y modifica el saldo
+persistido; no representa un depósito ni debe habilitarse en producción. Recibe `numeroCuenta` y
+`monto` (positivo, hasta dos decimales) y solo permite acreditar la cuenta del titular autenticado.
+Para habilitarlo localmente, iniciar la aplicación con `SPRING_PROFILES_ACTIVE=dev`.
+
+En el registro, `empresa` es opcional únicamente para las ocupaciones `Estudiante` y `Desempleado`.
+Para las demás ocupaciones se mantiene obligatoria.
 
 Los criterios de `/clientes/consulta` son opcionales y se combinan entre sí; admite `id`, `curp`,
 `rfc`, `correo`, `numeroCuenta`, `activo`, `fechaRegistroDesde` y `fechaRegistroHasta`. El body `{}`

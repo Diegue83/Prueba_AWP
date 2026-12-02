@@ -40,7 +40,10 @@ class _HistorialPageState extends State<HistorialPage> {
       _error = null;
     });
     try {
-      final primeros = await context.read<PagoRepository>().consultarHistorial(pagina: 0, tamano: _tamano);
+      final primeros = await context.read<PagoRepository>().consultarHistorial(
+        pagina: 0,
+        tamano: _tamano,
+      );
       setState(() {
         _pagos
           ..clear()
@@ -60,8 +63,9 @@ class _HistorialPageState extends State<HistorialPage> {
   Future<void> _cargarMas() async {
     setState(() => _cargando = true);
     try {
-      final siguientes =
-          await context.read<PagoRepository>().consultarHistorial(pagina: _pagina + 1, tamano: _tamano);
+      final siguientes = await context
+          .read<PagoRepository>()
+          .consultarHistorial(pagina: _pagina + 1, tamano: _tamano);
       setState(() {
         _pagos.addAll(siguientes);
         _pagina++;
@@ -84,7 +88,11 @@ class _HistorialPageState extends State<HistorialPage> {
       appBar: AppBar(
         title: const Text('Historial de pagos'),
         actions: [
-          IconButton(tooltip: 'Actualizar', onPressed: _cargando ? null : _recargar, icon: const Icon(Icons.refresh)),
+          IconButton(
+            tooltip: 'Actualizar',
+            onPressed: _cargando ? null : _recargar,
+            icon: const Icon(Icons.refresh),
+          ),
         ],
       ),
       body: _contenido(),
@@ -103,7 +111,10 @@ class _HistorialPageState extends State<HistorialPage> {
         icono: Icons.receipt_long_outlined,
         titulo: 'Aún no tienes pagos',
         mensaje: 'Cuando pagues un servicio o una recarga aparecerá aquí.',
-        accion: FilledButton(onPressed: () => context.go(Rutas.catalogo), child: const Text('Ver servicios')),
+        accion: FilledButton(
+          onPressed: () => context.go(Rutas.catalogo),
+          child: const Text('Ver servicios'),
+        ),
       );
     }
     return RefreshIndicator(
@@ -111,14 +122,20 @@ class _HistorialPageState extends State<HistorialPage> {
       child: ListView.separated(
         padding: const EdgeInsets.all(16),
         itemCount: _pagos.length + (_hayMas ? 1 : 0),
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           if (i == _pagos.length) {
             return ContenidoCentrado(
               child: Center(
                 child: _cargando
-                    ? const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())
-                    : TextButton(onPressed: _cargarMas, child: const Text('Cargar más')),
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
+                      )
+                    : TextButton(
+                        onPressed: _cargarMas,
+                        child: const Text('Cargar más'),
+                      ),
               ),
             );
           }
@@ -138,46 +155,52 @@ class _FilaPago extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final nombre = pago.servicio ?? 'Producto ${pago.idProducto}';
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.go(Rutas.detallePago(pago.idPago), extra: pago),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              LogoServicio(idServicio: pago.idServicio, nombre: nombre, tamano: 48),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(nombre, style: tema.textTheme.titleSmall, overflow: TextOverflow.ellipsis),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Ref. ${pago.referencia ?? '—'}',
-                      style: tema.textTheme.bodySmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      '${Formato.fechaHora(pago.fecha)} · Folio ${pago.folio}',
-                      style: tema.textTheme.bodySmall?.copyWith(color: tema.colorScheme.onSurfaceVariant),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => context.go(Rutas.detallePago(pago.idPago), extra: pago),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+        child: Row(
+          children: [
+            LogoServicio(
+              idServicio: pago.idServicio,
+              nombre: nombre,
+              tamano: 40,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(Formato.moneda(pago.total ?? pago.monto), style: tema.textTheme.titleSmall),
-                  const SizedBox(height: 6),
-                  EstadoPagoChip(estatus: pago.estatus),
+                  Text(
+                    nombre,
+                    style: tema.textTheme.titleSmall,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Ref. ${pago.referencia ?? '—'} · ${Formato.fechaHora(pago.fecha)}',
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: tema.colorScheme.onSurfaceVariant,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  Formato.moneda(pago.total ?? pago.monto),
+                  style: tema.textTheme.titleSmall,
+                ),
+                const SizedBox(height: 5),
+                EstadoPagoChip(estatus: pago.estatus),
+              ],
+            ),
+          ],
         ),
       ),
     );

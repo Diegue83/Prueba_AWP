@@ -3,11 +3,14 @@ package com.proyecto.servicios.service;
 import com.proyecto.servicios.entity.onboarding.Cliente;
 import com.proyecto.servicios.entity.onboarding.Cuenta;
 import com.proyecto.servicios.exception.AccesoDenegadoException;
+import com.proyecto.servicios.exception.CuentaInactivaException;
 import com.proyecto.servicios.exception.ValidacionException;
 import com.proyecto.servicios.enums.EstatusCuenta;
 import com.proyecto.servicios.mapper.ClienteMapper;
+import com.proyecto.servicios.model.GenericResponse;
 import com.proyecto.servicios.model.onboarding.CuentaRequest;
 import com.proyecto.servicios.model.onboarding.ConsultaCuentaRequest;
+import com.proyecto.servicios.model.onboarding.SaldoResponse;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
 import com.proyecto.servicios.security.ControlAcceso;
 import com.proyecto.servicios.service.impl.CuentaServiceImpl;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -100,5 +104,63 @@ class CuentaServiceImplTest {
         assertThatThrownBy(() -> servicio.consultar(request))
                 .isInstanceOf(ValidacionException.class)
                 .hasMessageContaining("rango de fechas");
+    }
+
+    @Test
+    void acreditaSaldoConBloqueoYDevuelveNuevoSaldo() {
+        Cuenta cuenta = mock(Cuenta.class);
+        Cliente cliente = mock(Cliente.class);
+        when(cuentaRepository.bloquearPorNumero(NUMERO_CUENTA)).thenReturn(Optional.of(cuenta));
+        when(cuenta.getCliente()).thenReturn(cliente);
+        when(cliente.getId()).thenReturn(1);
+        when(cliente.isActivo()).thenReturn(true);
+        when(cuenta.estaActiva()).thenReturn(true);
+        when(cuenta.getSaldo()).thenReturn(new BigDecimal("10.00"), new BigDecimal("25.00"));
+
+        GenericResponse respuesta = servicio.acreditarSaldoDev(
+                NUMERO_CUENTA, new BigDecimal("15.00"));
+
+        assertThat(respuesta.getMensaje()).contains("desarrollo");
+        assertThat(((SaldoResponse) respuesta.getDatos()).getSaldo())
+                .isEqualByComparingTo("25.00");
+        verify(controlAcceso).verificarPropietario(1);
+        verify(cuenta).acreditar(new BigDecimal("15.00"));
+        verify(cuentaRepository).save(cuenta);
+    }
+
+    @Test
+    void rechazaAcreditarSaldoEnCuentaDeOtroCliente() {
+        Cuenta cuenta = mock(Cuenta.class);
+        Cliente cliente = mock(Cliente.class);
+        when(cuentaRepository.bloquearPorNumero(NUMERO_CUENTA)).thenReturn(Optional.of(cuenta));
+        when(cuenta.getCliente()).thenReturn(cliente);
+        when(cliente.getId()).thenReturn(2);
+        doThrow(new AccesoDenegadoException()).when(controlAcceso).verificarPropietario(2);
+
+        assertThatThrownBy(() -> servicio.acreditarSaldoDev(
+                NUMERO_CUENTA, new BigDecimal("15.00")))
+                .isInstanceOf(AccesoDenegadoException.class);
+    }
+
+    @Test
+    void rechazaAcreditarSaldoEnCuentaInactiva() {
+        Cuenta cuenta = mock(Cuenta.class);
+        Cliente cliente = mock(Cliente.class);
+        when(cuentaRepository.bloquearPorNumero(NUMERO_CUENTA)).thenReturn(Optional.of(cuenta));
+        when(cuenta.getCliente()).thenReturn(cliente);
+        when(cliente.getId()).thenReturn(1);
+        when(cliente.isActivo()).thenReturn(true);
+        when(cuenta.estaActiva()).thenReturn(false);
+
+        assertThatThrownBy(() -> servicio.acreditarSaldoDev(
+                NUMERO_CUENTA, new BigDecimal("15.00")))
+                .isInstanceOf(CuentaInactivaException.class);
+    }
+
+    @Test
+    void rechazaMontoDeAcreditacionInvalidoAntesDeBuscarCuenta() {
+        assertThatThrownBy(() -> servicio.acreditarSaldoDev(
+                NUMERO_CUENTA, new BigDecimal("0.00")))
+                .isInstanceOf(ValidacionException.class);
     }
 }

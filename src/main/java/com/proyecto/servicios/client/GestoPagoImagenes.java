@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,23 +63,45 @@ public class GestoPagoImagenes {
 
     public Optional<byte[]> obtener(Tipo tipo, int idServicio) {
         Map<Integer, Optional<byte[]>> enMemoria = cache.get(tipo);
-        Optional<byte[]> guardada = enMemoria.get(idServicio);
-        if (guardada != null) {
-            return guardada;
+
+        if (enMemoria.containsKey(idServicio)) {
+            return enMemoria.get(idServicio);
         }
+
         Descarga descarga = descargar(tipo, idServicio);
         Optional<byte[]> imagen = Optional.ofNullable(descarga.bytes());
+
         if (descarga.concluyente()) {
             if (enMemoria.size() >= tipo.maximoEnCache) {
                 enMemoria.clear();
             }
             enMemoria.put(idServicio, imagen);
         }
+
         return imagen;
     }
 
     /** concluyente=false cuando falló la red: no se guarda en memoria para reintentar después. */
     private record Descarga(boolean concluyente, byte[] bytes) {
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof Descarga other)) return false;
+            return concluyente == other.concluyente
+                    && Arrays.equals(bytes, other.bytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Boolean.hashCode(concluyente)
+                    + Arrays.hashCode(bytes);
+        }
+
+        @Override
+        public String toString() {
+            return "Descarga[concluyente=" + concluyente
+                    + ", bytes=" + Arrays.toString(bytes) + "]";
+        }
     }
 
     private Descarga descargar(Tipo tipo, int idServicio) {

@@ -187,114 +187,152 @@ class _CuentaPageState extends State<CuentaPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            sesion.nombreCompleto,
-                            style: tema.textTheme.titleLarge,
-                          ),
-                          Text(sesion.correo, style: tema.textTheme.bodyMedium),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Saldo disponible',
-                            style: tema.textTheme.labelLarge,
-                          ),
-                          FutureBuilder<Saldo>(
-                            future: _saldo,
-                            builder: (context, foto) {
-                              if (foto.hasError) {
-                                return const Text(
-                                  'No se pudo consultar el saldo',
-                                );
-                              }
-                              return Text(
-                                foto.hasData
-                                    ? Formato.moneda(foto.data!.saldo)
-                                    : 'Consultando…',
-                                style: tema.textTheme.displaySmall?.copyWith(
-                                  color: tema.colorScheme.primary,
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Cuenta ${Formato.enmascarar(sesion.numeroCuenta)}',
-                            style: tema.textTheme.bodyMedium,
-                          ),
-                          if (sesion.ultimoAcceso != null)
-                            Text(
-                              'Último acceso: ${Formato.fecha(sesion.ultimoAcceso)}',
-                              style: tema.textTheme.bodySmall,
-                            ),
-                          Text(
-                            'Tu sesión vence: ${Formato.fechaHora(sesion.expiraEn)}',
-                            style: tema.textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Column(
-                      children: [
-                        ListTile(
-                          leading: const Icon(Icons.shield_outlined),
-                          title: const Text('Código de seguridad para pagos'),
-                          subtitle: Text(
-                            sesion.segundoFactorActivo
-                                ? 'Google Authenticator está activo'
-                                : 'Activa tu app autenticadora',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.go(Rutas.segundoFactor),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: tema.colorScheme.primaryContainer,
+                        foregroundColor: tema.colorScheme.onPrimaryContainer,
+                        child: Text(
+                          sesion.nombreCompleto.trim().isEmpty
+                              ? '?'
+                              : sesion.nombreCompleto.trim()[0].toUpperCase(),
                         ),
-                        FutureBuilder<(bool, bool)>(
-                          future: _huella,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              sesion.nombreCompleto,
+                              style: tema.textTheme.titleMedium,
+                            ),
+                            Text(
+                              sesion.correo,
+                              style: tema.textTheme.bodySmall?.copyWith(
+                                color: tema.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: tema.colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Saldo disponible',
+                          style: tema.textTheme.labelLarge?.copyWith(
+                            color: tema.colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        FutureBuilder<Saldo>(
+                          future: _saldo,
                           builder: (context, foto) {
-                            final (disponible, activa) =
-                                foto.data ?? (false, false);
-                            if (!disponible) {
-                              return const SizedBox.shrink();
-                            }
-                            return SwitchListTile(
-                              secondary: const Icon(Icons.fingerprint),
-                              title: const Text(
-                                'Pagar con huella en este celular',
+                            final valor = foto.hasError
+                                ? 'No disponible'
+                                : (foto.hasData
+                                      ? Formato.moneda(foto.data!.saldo)
+                                      : 'Consultando…');
+                            return Text(
+                              valor,
+                              style: tema.textTheme.headlineMedium?.copyWith(
+                                color: tema.colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w800,
                               ),
-                              subtitle: Text(
-                                activa
-                                    ? 'Activa: tus pagos se autorizan con tu huella'
-                                    : 'Confirma un código de Google Authenticator para activarla',
-                              ),
-                              value: activa,
-                              onChanged: _actualizandoHuella
-                                  ? null
-                                  : (valor) => valor
-                                        ? _activarHuella()
-                                        : _desactivarHuella(),
                             );
                           },
                         ),
-                        const Divider(height: 1),
-                        ListTile(
-                          leading: Icon(
-                            Icons.logout,
-                            color: tema.colorScheme.error,
+                        const SizedBox(height: 5),
+                        Text(
+                          'Cuenta ${Formato.enmascarar(sesion.numeroCuenta)}',
+                          style: tema.textTheme.bodySmall?.copyWith(
+                            color: tema.colorScheme.onPrimaryContainer,
                           ),
-                          title: Text(
-                            'Cerrar sesión',
-                            style: TextStyle(color: tema.colorScheme.error),
-                          ),
-                          onTap: _cerrarSesion,
                         ),
                       ],
                     ),
+                  ),
+                  if (sesion.ultimoAcceso != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Último acceso: ${Formato.fecha(sesion.ultimoAcceso)}',
+                      style: tema.textTheme.bodySmall?.copyWith(
+                        color: tema.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  Text(
+                    'Tu sesión vence: ${Formato.fechaHora(sesion.expiraEn)}',
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: tema.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Text('Seguridad', style: tema.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.shield_outlined,
+                      color: tema.colorScheme.primary,
+                    ),
+                    title: const Text('Código de seguridad'),
+                    subtitle: Text(
+                      sesion.segundoFactorActivo
+                          ? 'App autenticadora activa'
+                          : 'Activa tu app autenticadora',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.go(Rutas.segundoFactor),
+                  ),
+                  FutureBuilder<(bool, bool)>(
+                    future: _huella,
+                    builder: (context, foto) {
+                      final (disponible, activa) = foto.data ?? (false, false);
+                      if (!disponible) {
+                        return const SizedBox.shrink();
+                      }
+                      return SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        secondary: Icon(
+                          Icons.fingerprint,
+                          color: tema.colorScheme.primary,
+                        ),
+                        title: const Text('Autenticación biométrica'),
+                        subtitle: Text(
+                          activa
+                              ? 'Huella activa en este dispositivo'
+                              : 'Huella desactivada',
+                        ),
+                        value: activa,
+                        onChanged: _actualizandoHuella
+                            ? null
+                            : (valor) => valor
+                                  ? _activarHuella()
+                                  : _desactivarHuella(),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.logout, color: tema.colorScheme.error),
+                    title: Text(
+                      'Cerrar sesión',
+                      style: TextStyle(color: tema.colorScheme.error),
+                    ),
+                    onTap: _cerrarSesion,
                   ),
                 ],
               ),

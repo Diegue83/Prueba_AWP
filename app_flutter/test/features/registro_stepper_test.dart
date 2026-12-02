@@ -39,8 +39,11 @@ void main() {
     );
   });
 
-  Future<void> abrir(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(700, 2600);
+  Future<void> abrir(
+    WidgetTester tester, {
+    Size viewport = const Size(700, 2600),
+  }) async {
+    tester.view.physicalSize = viewport;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -106,11 +109,26 @@ void main() {
   ) async {
     await abrir(tester);
 
+    await elegir(tester, 'Sexo', 'Mujer');
+    expect(find.text('El nombre es obligatorio'), findsNothing);
+
+    final indicadorPaso = find.text('Paso 1 de 6');
+    final botonContinuar = find
+        .widgetWithText(FilledButton, 'Continuar')
+        .hitTestable();
+    expect(
+      tester.getCenter(botonContinuar).dx,
+      greaterThan(tester.getCenter(indicadorPaso).dx),
+    );
+
     await continuar(tester);
 
     expect(find.text('Paso 1 de 6'), findsOneWidget);
     expect(find.text('El nombre es obligatorio'), findsOneWidget);
     expect(find.text('Indica tu fecha de nacimiento'), findsOneWidget);
+    await escribir(tester, 'Nombre', 'Zayda');
+    await tester.pumpAndSettle();
+    expect(find.text('El nombre es obligatorio'), findsNothing);
 
     await tester.tap(find.text('6'));
     await tester.pumpAndSettle();
@@ -139,6 +157,20 @@ void main() {
       await escribir(tester, 'Número exterior', '12');
       await escribir(tester, 'Código postal', '37800');
       await tester.pumpAndSettle();
+      expect(find.text('Alcaldía o municipio'), findsNothing);
+      expect(find.text('Municipio'), findsOneWidget);
+      expect(find.text('Ciudad'), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.widgetWithText(TextFormField, 'País'),
+                matching: find.byType(TextField),
+              ),
+            )
+            .readOnly,
+        isTrue,
+      );
       await elegir(tester, 'Colonia', 'Centro');
       await continuar(tester);
 
@@ -173,11 +205,95 @@ void main() {
       expect(enviado['curp'], 'VAVZ950312MGTRRY07');
       expect(enviado['sexo'], 'MUJER');
       expect((enviado['domicilio'] as Map)['codigoPostal'], '37800');
-      expect((enviado['domicilio'] as Map)['ciudad'], 'Dolores Hidalgo');
+      expect((enviado['domicilio'] as Map)['municipio'], 'Dolores Hidalgo');
+      expect((enviado['domicilio'] as Map).containsKey('ciudad'), isFalse);
+      expect((enviado['domicilio'] as Map)['pais'], 'México');
       expect(enviado['ocupacion'], 'Profesionista');
       expect(enviado['empresa'], 'Empresa privada');
       expect(find.text('Paso 3 de 6'), findsOneWidget);
       expect(find.textContaining('curp: ya está registrada'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'deshabilita empresa para estudiante y desempleado',
+    (tester) async {
+      await abrir(tester);
+      await llenarDatosPersonales(tester);
+      await continuar(tester);
+
+      await escribir(tester, 'Calle', 'Av. Hidalgo');
+      await escribir(tester, 'Número exterior', '12');
+      await escribir(tester, 'Código postal', '37800');
+      await tester.pumpAndSettle();
+      await elegir(tester, 'Colonia', 'Centro');
+      await continuar(tester);
+
+      await escribir(tester, 'CURP', 'VAVZ950312MGTRRY07');
+      await escribir(tester, 'RFC con homoclave', 'VAVZ950312AB1');
+      await continuar(tester);
+      await escribir(tester, 'Correo electrónico', 'zayda@correo.com');
+      await escribir(tester, 'Teléfono móvil', '4181234567');
+      await continuar(tester);
+      await elegir(tester, 'Empresa', 'Empresa privada');
+
+      for (final ocupacion in ['Estudiante', 'Desempleado']) {
+        await elegir(tester, 'Ocupación', ocupacion);
+        final empresa = tester.widget<DropdownButtonFormField<String>>(
+          find.widgetWithText(DropdownButtonFormField<String>, 'Empresa'),
+        );
+        expect(empresa.onChanged, isNull);
+        expect(empresa.initialValue, isNull);
+        expect(empresa.validator?.call(null), isNull);
+      }
+
+      expect(find.text('No aplica para esta ocupación'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'no sustituye el municipio por ciudad cuando falta en el código postal',
+    (tester) async {
+      when(() => postal.consultar('12345')).thenAnswer(
+        (_) async => const CodigoPostal(
+          codigoPostal: '12345',
+          municipio: '',
+          ciudad: 'Localidad',
+          estado: 'Guanajuato',
+          pais: 'México',
+          colonias: ['Centro'],
+        ),
+      );
+      await abrir(tester);
+      await llenarDatosPersonales(tester);
+      await continuar(tester);
+      await escribir(tester, 'Código postal', '12345');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Alcaldía o municipio'), findsNothing);
+      expect(find.text('Municipio'), findsNothing);
+      expect(find.text('Ciudad'), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(
+              find.descendant(
+                of: find.widgetWithText(TextFormField, 'País'),
+                matching: find.byType(TextField),
+              ),
+            )
+            .readOnly,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('el registro se adapta a una ventana web amplia', (tester) async {
+    await abrir(tester, viewport: const Size(1440, 1000));
+
+    expect(find.text('Datos personales'), findsOneWidget);
+    expect(find.text('Paso 1 de 6'), findsOneWidget);
+    expect(find.text('Continuar'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

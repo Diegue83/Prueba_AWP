@@ -60,6 +60,7 @@ class _RegistroPageState extends State<RegistroPage> {
     _pasos.length,
     (_) => GlobalKey<FormState>(),
   );
+  final _pasosIntentados = List<bool>.filled(_pasos.length, false);
   final _c = <String, TextEditingController>{};
   int _paso = 0;
   int _pasoMaximo = 0;
@@ -81,6 +82,9 @@ class _RegistroPageState extends State<RegistroPage> {
   bool _enviando = false;
   bool _ocultar = true;
   ApiException? _error;
+
+  bool get _empresaNoAplica =>
+      _ocupacion == 'Estudiante' || _ocupacion == 'Desempleado';
 
   static const _sexos = {
     'MUJER': 'Mujer',
@@ -139,9 +143,9 @@ class _RegistroPageState extends State<RegistroPage> {
       _coloniaSeleccionada = null;
       _errorCodigoPostal = null;
       _consultandoCodigoPostal = codigo.length == 5;
-      _campo('ciudad').clear();
       _campo('municipio').clear();
       _campo('estado').clear();
+      _campo('pais').clear();
       _campo('colonia').clear();
     });
     if (codigo.length != 5) {
@@ -157,9 +161,9 @@ class _RegistroPageState extends State<RegistroPage> {
       }
       setState(() {
         _datosPostales = datos;
-        _campo('ciudad').text = datos.ciudad;
         _campo('municipio').text = datos.municipio;
         _campo('estado').text = datos.estado;
+        _campo('pais').text = datos.pais;
         if (datos.colonias.length == 1) {
           _coloniaSeleccionada = datos.colonias.single;
           _campo('colonia').text = datos.colonias.single;
@@ -174,6 +178,19 @@ class _RegistroPageState extends State<RegistroPage> {
         setState(() => _consultandoCodigoPostal = false);
       }
     }
+  }
+
+  String? _validarCodigoPostal(String? valor) {
+    final errorFormato = Validadores.codigoPostal(valor);
+    if (errorFormato != null) {
+      return errorFormato;
+    }
+    if (_datosPostales == null) {
+      return _consultandoCodigoPostal
+          ? 'Espera a que termine la búsqueda del código postal'
+          : 'No se pudo determinar la ubicación con este código postal';
+    }
+    return null;
   }
 
   void _sugerirIdentificacion() {
@@ -213,8 +230,13 @@ class _RegistroPageState extends State<RegistroPage> {
     });
   }
 
-  bool _validarPaso(int paso) =>
-      _formularios[paso].currentState?.validate() ?? true;
+  bool _validarPaso(int paso) {
+    final valido = _formularios[paso].currentState?.validate() ?? true;
+    if (!valido && !_pasosIntentados[paso]) {
+      setState(() => _pasosIntentados[paso] = true);
+    }
+    return valido;
+  }
 
   void _continuar() {
     if (!_validarPaso(_paso)) {
@@ -280,7 +302,7 @@ class _RegistroPageState extends State<RegistroPage> {
       'telefonoMovil': _texto('telefonoMovil'),
       'telefonoAlterno': _texto('telefonoAlterno'),
       'ocupacion': _ocupacion,
-      'empresa': _empresa,
+      'empresa': _empresaNoAplica ? null : _empresa,
       'ingresoMensual': double.tryParse(_texto('ingresoMensual') ?? ''),
       'contrasena': _c['contrasena']!.text,
       'domicilio': {
@@ -289,7 +311,6 @@ class _RegistroPageState extends State<RegistroPage> {
         'numeroInterior': _texto('numeroInterior'),
         'colonia': _texto('colonia'),
         'municipio': _texto('municipio'),
-        'ciudad': _texto('ciudad'),
         'estado': _texto('estado'),
         'codigoPostal': _texto('codigoPostal'),
         'pais': _texto('pais') ?? 'México',
@@ -339,45 +360,63 @@ class _RegistroPageState extends State<RegistroPage> {
   @override
   Widget build(BuildContext context) {
     final ancho = MediaQuery.sizeOf(context).width;
-    final titulosCompletos = ancho >= 840;
+    final esEscritorio = ancho >= 900;
     final dosColumnas = ancho >= 700;
     final secciones = _secciones();
+    final paso = Stepper(
+      type: StepperType.horizontal,
+      currentStep: _paso,
+      onStepContinue: _enviando ? null : _continuar,
+      onStepCancel: _enviando || _paso == 0
+          ? null
+          : () => setState(() => _paso--),
+      onStepTapped: _enviando ? null : _irAlPaso,
+      controlsBuilder: _controles,
+      steps: [
+        for (var i = 0; i < _pasos.length; i++)
+          Step(
+            title: const Text(''),
+            isActive: i <= _pasoMaximo,
+            state: _estado(i),
+            content: Form(
+              autovalidateMode: _pasosIntentados[i]
+                  ? AutovalidateMode.onUserInteraction
+                  : AutovalidateMode.disabled,
+              key: _formularios[i],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    _pasos[i],
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  _Campos(dosColumnas: dosColumnas, campos: secciones[i]),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Crear cuenta')),
       body: ContenidoCentrado(
-        anchoMaximo: 960,
-        child: Stepper(
-          type: StepperType.horizontal,
-          currentStep: _paso,
-          onStepContinue: _enviando ? null : _continuar,
-          onStepCancel: _enviando || _paso == 0
-              ? null
-              : () => setState(() => _paso--),
-          onStepTapped: _enviando ? null : _irAlPaso,
-          controlsBuilder: _controles,
-          steps: [
-            for (var i = 0; i < _pasos.length; i++)
-              Step(
-                title: Text(titulosCompletos ? _pasos[i] : ''),
-                isActive: i <= _pasoMaximo,
-                state: _estado(i),
-                content: Form(
-                  autovalidateMode: AutovalidateMode.onUnfocus,
-                  key: _formularios[i],
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!titulosCompletos)
-                        Text(
-                          _pasos[i],
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      _Campos(dosColumnas: dosColumnas, campos: secciones[i]),
-                    ],
+        anchoMaximo: esEscritorio ? 1120 : 960,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: esEscritorio ? 28 : 0,
+            vertical: esEscritorio ? 24 : 0,
+          ),
+          child: esEscritorio
+              ? Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 16,
+                    ),
+                    child: paso,
                   ),
-                ),
-              ),
-          ],
+                )
+              : paso,
         ),
       ),
     );
@@ -440,11 +479,11 @@ class _RegistroPageState extends State<RegistroPage> {
         teclado: TextInputType.number,
         soloDigitos: true,
         longitud: 5,
-        validador: Validadores.codigoPostal,
+        validador: _validarCodigoPostal,
         onChanged: _consultarCodigoPostal,
         ayuda: _consultandoCodigoPostal
             ? 'Buscando código postal…'
-            : 'Al completar los 5 dígitos buscaremos tu colonia y ciudad',
+            : 'Al completar los 5 dígitos buscaremos tu colonia y municipio',
         sufijo: _consultandoCodigoPostal
             ? const Padding(
                 padding: EdgeInsets.all(14),
@@ -458,33 +497,24 @@ class _RegistroPageState extends State<RegistroPage> {
       ),
       if (_errorCodigoPostal != null)
         _MensajeFormulario(mensaje: _errorCodigoPostal!, esError: true),
-      if (_datosPostales != null)
-        _desplegableColonias(_datosPostales!.colonias),
-      if (_datosPostales == null)
+      if (_datosPostales == null || _datosPostales!.colonias.isEmpty)
         _campoTexto(
           'colonia',
           'Colonia',
           validador: (v) => Validadores.obligatorio(v, 'La colonia'),
+        )
+      else
+        _desplegableColonias(_datosPostales!.colonias),
+      if (_datosPostales != null) ...[
+        _campoTexto('municipio', 'Municipio', soloLectura: true),
+        _campoTexto('estado', 'Estado', soloLectura: true),
+        _campoTexto(
+          'pais',
+          'País',
+          validador: (v) => Validadores.obligatorio(v, 'El país'),
+          soloLectura: true,
         ),
-      _campoTexto(
-        'municipio',
-        'Municipio o alcaldía',
-        validador: (v) => Validadores.obligatorio(v, 'El municipio'),
-        soloLectura: _datosPostales != null,
-      ),
-      _campoTexto('ciudad', 'Ciudad', soloLectura: _datosPostales != null),
-      _campoTexto(
-        'estado',
-        'Estado',
-        validador: (v) => Validadores.soloLetras(v, campo: 'El estado'),
-        soloLectura: _datosPostales != null,
-      ),
-      _campoTexto(
-        'pais',
-        'País',
-        inicial: 'México',
-        validador: (v) => Validadores.obligatorio(v, 'El país'),
-      ),
+      ],
     ],
     [
       OutlinedButton.icon(
@@ -542,13 +572,19 @@ class _RegistroPageState extends State<RegistroPage> {
         'Ocupación',
         _ocupacion,
         _ocupaciones,
-        (v) => setState(() => _ocupacion = v),
+        (v) => setState(() {
+          _ocupacion = v;
+          if (_empresaNoAplica) {
+            _empresa = null;
+          }
+        }),
       ),
       _desplegable(
         'Empresa',
         _empresa,
         _empresas,
         (v) => setState(() => _empresa = v),
+        habilitado: !_empresaNoAplica,
       ),
       _campoTexto(
         'ingresoMensual',
@@ -585,26 +621,33 @@ class _RegistroPageState extends State<RegistroPage> {
             ),
             const SizedBox(height: 12),
           ],
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: detalles.stepIndex > 0
+                      ? TextButton.icon(
+                          onPressed: detalles.onStepCancel,
+                          icon: const Icon(Icons.arrow_back, size: 18),
+                          label: const Text('Atrás'),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    'Paso ${detalles.stepIndex + 1} de ${_pasos.length}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ),
               BotonConCarga(
                 texto: ultimo ? 'Crear mi cuenta' : 'Continuar',
                 icono: ultimo ? Icons.check : Icons.arrow_forward,
                 cargando: _enviando,
                 alPresionar: detalles.onStepContinue,
-              ),
-              if (detalles.stepIndex > 0)
-                TextButton(
-                  onPressed: detalles.onStepCancel,
-                  child: const Text('Atrás'),
-                ),
-              Text(
-                'Paso ${detalles.stepIndex + 1} de ${_pasos.length}',
-                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
           ),
@@ -733,23 +776,31 @@ class _RegistroPageState extends State<RegistroPage> {
     String etiqueta,
     String? valor,
     Map<String, String> opciones,
-    ValueChanged<String?> alCambiar,
-  ) {
+    ValueChanged<String?> alCambiar, {
+    bool habilitado = true,
+  }) {
     return DropdownButtonFormField<String>(
+      key: etiqueta == 'Empresa' ? ValueKey('$valor-$habilitado') : null,
       initialValue: valor,
       isExpanded: true,
-      decoration: InputDecoration(labelText: etiqueta),
+      decoration: InputDecoration(
+        labelText: etiqueta,
+        helperText: habilitado ? null : 'No aplica para esta ocupación',
+      ),
       items: [
         for (final e in opciones.entries)
           DropdownMenuItem(value: e.key, child: Text(e.value)),
       ],
-      onChanged: (seleccion) {
-        if (_error != null) {
-          setState(() => _error = null);
-        }
-        alCambiar(seleccion);
-      },
-      validator: (v) => v == null ? 'Selecciona una opción' : null,
+      onChanged: habilitado
+          ? (seleccion) {
+              if (_error != null) {
+                setState(() => _error = null);
+              }
+              alCambiar(seleccion);
+            }
+          : null,
+      validator: (v) =>
+          !habilitado || v != null ? null : 'Selecciona una opción',
     );
   }
 

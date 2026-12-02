@@ -87,7 +87,7 @@ public class Cliente {
     @Column(name = "ocupacion", nullable = false, columnDefinition = "TEXT")
     private String ocupacion;
 
-    @Column(name = "empresa", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "empresa", columnDefinition = "TEXT")
     private String empresa;
 
     @Column(name = "ingreso_mensual", nullable = false, precision = 12, scale = 2)

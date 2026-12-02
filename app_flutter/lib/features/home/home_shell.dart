@@ -11,7 +11,7 @@ class HomeShell extends StatelessWidget {
   final StatefulNavigationShell navegacion;
 
   static const _destinos = [
-    (Icons.storefront_outlined, Icons.storefront, 'Servicios'),
+    (Icons.payments_outlined, Icons.payments, 'Pago'),
     (Icons.receipt_long_outlined, Icons.receipt_long, 'Historial'),
     (Icons.person_outline, Icons.person, 'Mi cuenta'),
   ];
@@ -41,31 +41,56 @@ class HomeShell extends StatelessWidget {
         children: [
           NavigationRail(
             extended: ancho >= 1100,
+            labelType: ancho >= 1100 ? null : NavigationRailLabelType.all,
             selectedIndex: navegacion.currentIndex,
             onDestinationSelected: _ir,
             leading: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 22,
-                    child: Text(_inicial(sesion?.nombreCompleto)),
-                  ),
-                  if (ancho >= 1100) ...[
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: 200,
-                      child: Text(
-                        sesion?.nombreCompleto ?? '',
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: ancho >= 1100
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.account_balance_wallet_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'GestoPago',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
+                    )
+                  : CircleAvatar(
+                      radius: 20,
+                      child: Icon(
+                        Icons.account_balance_wallet_rounded,
+                        semanticLabel: 'GestoPago',
                       ),
                     ),
-                  ],
-                ],
-              ),
             ),
+            trailing: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: ancho >= 1100
+                  ? SizedBox(
+                      width: 224,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          child: Text(_inicial(sesion?.nombreCompleto)),
+                        ),
+                        title: Text(
+                          sesion?.nombreCompleto ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: const Text('Cuenta'),
+                      ),
+                    )
+                  : CircleAvatar(
+                      radius: 18,
+                      child: Text(_inicial(sesion?.nombreCompleto)),
+                    ),
+              ),
             destinations: [
               for (final (icono, seleccionado, texto) in _destinos)
                 NavigationRailDestination(

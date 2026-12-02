@@ -26,6 +26,8 @@ import com.proyecto.servicios.validation.ClienteValidador;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -108,6 +110,35 @@ class ClienteServiceImplTest {
         String hash = guardado.getValue().getAcceso().getContrasena();
         assertThat(hash).isNotEqualTo(CONTRASENA).hasSize(60);
         assertThat(passwordEncoder.matches(CONTRASENA, hash)).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Estudiante", "Desempleado"})
+    void registrarPermiteOcupacionesQueNoRequierenEmpresa(String ocupacion) {
+        when(cuentaRepository.siguienteNumeroCuenta()).thenReturn(1000000001L);
+        when(clienteRepository.save(any(Cliente.class)))
+                .thenAnswer(invocacion -> invocacion.getArgument(0));
+        ClienteRequest solicitud = DatosDePrueba.solicitudDeAlta();
+        solicitud.setOcupacion(ocupacion);
+        solicitud.setEmpresa(null);
+
+        ClienteResponse respuesta = (ClienteResponse) servicio.registrar(solicitud).getDatos();
+
+        assertThat(respuesta.getOcupacion()).isEqualTo(ocupacion);
+        assertThat(respuesta.getEmpresa()).isNull();
+    }
+
+    @Test
+    void registrarSigueRequiriendoEmpresaParaLasDemasOcupaciones() {
+        ClienteRequest solicitud = DatosDePrueba.solicitudDeAlta();
+        solicitud.setEmpresa(null);
+
+        assertThatThrownBy(() -> servicio.registrar(solicitud))
+                .isInstanceOf(ValidacionException.class)
+                .hasFieldOrProperty("detalles")
+                .satisfies(error -> assertThat(((ValidacionException) error).getDetalles())
+                        .anyMatch(detalle -> detalle.startsWith("empresa:")));
+        verify(clienteRepository, never()).save(any());
     }
 
     @Test

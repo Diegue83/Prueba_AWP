@@ -88,6 +88,20 @@ public class Cuenta {
         saldo = saldo.add(monto).setScale(2, RoundingMode.HALF_UP);
     }
 
+    public void acreditar(BigDecimal monto) {
+        if (monto == null || monto.signum() <= 0) {
+            throw new IllegalArgumentException("El monto a acreditar debe ser mayor que cero");
+        }
+        if (!estaActiva()) {
+            throw new IllegalStateException("No se puede acreditar una cuenta inactiva");
+        }
+        BigDecimal nuevoSaldo = saldo.add(monto).setScale(2, RoundingMode.UNNECESSARY);
+        if (nuevoSaldo.precision() > 15) {
+            throw new IllegalArgumentException("El saldo excede la capacidad de la cuenta");
+        }
+        saldo = nuevoSaldo;
+    }
+
     public boolean tieneSaldoPara(BigDecimal monto) {
         return saldo.compareTo(monto) >= 0;
     }

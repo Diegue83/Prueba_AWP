@@ -4,6 +4,7 @@ class CatalogosRegistro {
   static const ocupaciones = [
     'Administrador',
     'Comerciante',
+    'Desempleado',
     'Empleado',
     'Estudiante',
     'Hogar',

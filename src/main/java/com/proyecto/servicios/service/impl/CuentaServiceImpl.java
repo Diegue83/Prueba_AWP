@@ -2,7 +2,10 @@ package com.proyecto.servicios.service.impl;
 
 import com.proyecto.servicios.entity.onboarding.Cuenta;
 import com.proyecto.servicios.enums.EstatusCuenta;
+import com.proyecto.servicios.exception.ClienteInactivoException;
+import com.proyecto.servicios.exception.CuentaInactivaException;
 import com.proyecto.servicios.exception.CuentaNoEncontradaException;
+import com.proyecto.servicios.exception.ValidacionException;
 import com.proyecto.servicios.mapper.ClienteMapper;
 import com.proyecto.servicios.model.GenericResponse;
 import com.proyecto.servicios.model.onboarding.CuentaRequest;
@@ -10,16 +13,21 @@ import com.proyecto.servicios.model.onboarding.CuentaResponse;
 import com.proyecto.servicios.model.onboarding.ConsultaCuentaRequest;
 import com.proyecto.servicios.model.onboarding.SaldoResponse;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
+import com.proyecto.servicios.security.ControlAcceso;
 import com.proyecto.servicios.service.CuentaService;
 import com.proyecto.servicios.validation.ClienteValidador;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
-import com.proyecto.servicios.exception.ValidacionException;
-import com.proyecto.servicios.security.ControlAcceso;
 
 @Service
 public class CuentaServiceImpl implements CuentaService {
+
+    private static final BigDecimal SALDO_MAXIMO = new BigDecimal("9999999999999.99");
+    private static final BigDecimal MONTO_MINIMO = new BigDecimal("0.01");
 
     private final CuentaRepository cuentaRepository;
     private final ClienteMapper clienteMapper;
@@ -91,6 +99,40 @@ public class CuentaServiceImpl implements CuentaService {
         GenericResponse respuesta = new GenericResponse();
         respuesta.setCodigo(0);
         respuesta.setMensaje("Consulta de saldo realizada correctamente");
+        respuesta.setDatos(new SaldoResponse(numeroCuenta, cuenta.getSaldo()));
+        return respuesta;
+    }
+
+    @Override
+    @Transactional
+    public GenericResponse acreditarSaldoDev(String numeroCuenta, BigDecimal monto) {
+        validador.validarNumeroCuenta(numeroCuenta);
+        if (monto == null || monto.compareTo(MONTO_MINIMO) < 0
+                || monto.scale() > 2 || monto.compareTo(SALDO_MAXIMO) > 0) {
+            throw new ValidacionException(
+                    "El monto a acreditar debe ser positivo, tener máximo dos decimales y no exceder el límite de la cuenta",
+                    List.of("monto: debe estar entre 0.01 y 9999999999999.99"));
+        }
+
+        Cuenta cuenta = cuentaRepository.bloquearPorNumero(numeroCuenta)
+                .orElseThrow(() -> new CuentaNoEncontradaException(numeroCuenta));
+        controlAcceso.verificarPropietario(cuenta.getCliente().getId());
+        if (!cuenta.getCliente().isActivo()) {
+            throw new ClienteInactivoException("El cliente está dado de baja y no puede recibir saldo");
+        }
+        if (!cuenta.estaActiva()) {
+            throw new CuentaInactivaException();
+        }
+        if (cuenta.getSaldo().add(monto).compareTo(SALDO_MAXIMO) > 0) {
+            throw new ValidacionException("El saldo resultante excede la capacidad de la cuenta");
+        }
+
+        cuenta.acreditar(monto.setScale(2, RoundingMode.UNNECESSARY));
+        cuentaRepository.save(cuenta);
+
+        GenericResponse respuesta = new GenericResponse();
+        respuesta.setCodigo(0);
+        respuesta.setMensaje("Saldo de desarrollo acreditado correctamente");
         respuesta.setDatos(new SaldoResponse(numeroCuenta, cuenta.getSaldo()));
         return respuesta;
     }

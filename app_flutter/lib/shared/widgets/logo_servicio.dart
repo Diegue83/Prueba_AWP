@@ -5,11 +5,18 @@ import '../../core/config/app_config.dart';
 /// Logotipo del proveedor que publica PuntoRed (servido por el backend); si no existe,
 /// muestra las iniciales del servicio.
 class LogoServicio extends StatelessWidget {
-  const LogoServicio({super.key, required this.idServicio, required this.nombre, this.tamano = 48});
+  const LogoServicio({
+    super.key,
+    required this.idServicio,
+    required this.nombre,
+    this.tamano = 48,
+    this.rellenoInterior,
+  });
 
   final int? idServicio;
   final String nombre;
   final double tamano;
+  final double? rellenoInterior;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +35,7 @@ class LogoServicio extends StatelessWidget {
           border: Border.all(color: colores.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
-        padding: EdgeInsets.all(tamano * 0.08),
+        padding: EdgeInsets.all(rellenoInterior ?? tamano * 0.08),
         child: id == null
             ? respaldo
             : Image.network(

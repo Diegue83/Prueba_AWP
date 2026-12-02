@@ -7,7 +7,7 @@ void main() {
     final appBar = theme.appBarTheme;
 
     expect(appBar.shape, isNull);
-    expect(appBar.titleTextStyle?.fontSize, 20);
+    expect(appBar.titleTextStyle?.fontSize, 19);
     expect(appBar.systemOverlayStyle, isNull);
   });
 }

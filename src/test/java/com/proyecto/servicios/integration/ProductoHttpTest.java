@@ -41,7 +41,6 @@ import static org.mockito.Mockito.when;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "seguridad.jwt.secreto=local-http-tests-only-secret-key-32-chars",
-                "app.cors.origenes=http://localhost:[*]",
                 "spring.main.banner-mode=off"
         })
 class ProductoHttpTest {
@@ -116,13 +115,15 @@ class ProductoHttpTest {
     }
 
     @Test
-    void corsPermiteElFrontLocalYRechazaOtrosOrigenes() throws Exception {
+    void corsPermiteCualquierOrigen() throws Exception {
         HttpResponse<String> local = preflight("http://localhost:5173");
-        HttpResponse<String> externo = preflight("https://sitio-ajeno.example");
+        HttpResponse<String> externo = preflight("https://gestopago-awp.netlify.app");
 
         assertThat(local.statusCode()).isEqualTo(200);
         assertThat(local.headers().firstValue("Access-Control-Allow-Origin")).hasValue("http://localhost:5173");
-        assertThat(externo.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+        assertThat(externo.statusCode()).isEqualTo(200);
+        assertThat(externo.headers().firstValue("Access-Control-Allow-Origin"))
+                .hasValue("https://gestopago-awp.netlify.app");
     }
 
     private HttpResponse<String> preflight(String origen) throws Exception {

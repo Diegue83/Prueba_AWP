@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Valida lo que llega a cada endpoint usando las funciones de {@link Validaciones}.
@@ -29,6 +30,7 @@ public class ClienteValidador {
     private static final String CAMPO_FECHA_HASTA = "fechaRegistroHasta";
     private static final String CAMPO_CONTRASENA = "contrasena";
     private static final String CAMPO_CORREO = "correo";
+    private static final Set<String> OCUPACIONES_SIN_EMPRESA = Set.of("estudiante", "desempleado");
 
     private static final String MENSAJE_CUERPO = "La información enviada no es válida";
     private static final String MENSAJE_PARAMETROS = "Los parámetros enviados no son válidos";
@@ -211,7 +213,9 @@ public class ClienteValidador {
 
         // Información laboral
         Validaciones.soloLetras("ocupacion", datos.getOcupacion(), true, 2, 60, errores);
-        Validaciones.textoGeneral("empresa", datos.getEmpresa(), true, 2, 80, errores);
+        boolean empresaObligatoria = datos.getOcupacion() == null
+                || !OCUPACIONES_SIN_EMPRESA.contains(datos.getOcupacion().trim().toLowerCase(Locale.ROOT));
+        Validaciones.textoGeneral("empresa", datos.getEmpresa(), empresaObligatoria, 2, 80, errores);
         Validaciones.monto("ingresoMensual", datos.getIngresoMensual(), errores);
         return nacimiento;
     }

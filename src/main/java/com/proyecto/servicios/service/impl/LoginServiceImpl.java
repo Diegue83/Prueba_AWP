@@ -2,6 +2,7 @@ package com.proyecto.servicios.service.impl;
 
 import com.proyecto.servicios.entity.onboarding.Cliente;
 import com.proyecto.servicios.entity.onboarding.Login;
+import com.proyecto.servicios.entity.onboarding.SegundoFactor;
 import com.proyecto.servicios.exception.ClienteInactivoException;
 import com.proyecto.servicios.exception.ContrasenaIncorrectaException;
 import com.proyecto.servicios.exception.CorreoNoEncontradoException;
@@ -105,7 +106,7 @@ public class LoginServiceImpl implements LoginService {
         respuesta.setTipoToken("Bearer");
         respuesta.setExpiraEnMinutos(tokenService.getMinutosVigencia());
         respuesta.setSegundoFactorActivo(segundoFactorRepository.findById(cliente.getId())
-                .map(factor -> factor.isActivo())
+                .map(SegundoFactor::isActivo)
                 .orElse(false));
         return respuesta;
     }
