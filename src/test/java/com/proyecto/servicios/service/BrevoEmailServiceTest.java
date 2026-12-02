@@ -10,6 +10,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -47,12 +48,13 @@ class BrevoEmailServiceTest {
                         """))
                 .andRespond(withSuccess("{\"messageId\":\"email_test_id\"}", MediaType.APPLICATION_JSON));
 
-        servicio.enviarCorreo(
+        String messageId = servicio.enviarCorreo(
                 "GestoPago <correo@dominio-verificado.com>",
                 "cliente@correo.com",
                 "Prueba",
                 "El correo funciona");
 
+        assertThat(messageId).isEqualTo("email_test_id");
         server.verify();
     }
 

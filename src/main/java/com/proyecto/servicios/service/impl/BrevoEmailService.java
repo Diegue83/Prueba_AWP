@@ -26,7 +26,7 @@ public class BrevoEmailService {
         this.senderName = senderName;
     }
 
-    public void enviarCorreo(String remitente, String destinatario, String asunto, String texto) {
+    public String enviarCorreo(String remitente, String destinatario, String asunto, String texto) {
         if (apiKey.isBlank()) {
             throw new IllegalStateException("Falta configurar BREVO_API_KEY");
         }
@@ -35,7 +35,7 @@ public class BrevoEmailService {
         }
 
         Sender sender = crearRemitente(remitente);
-        restClient.post()
+        BrevoResponse response = restClient.post()
                 .uri("/smtp/email")
                 .header("api-key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -45,7 +45,11 @@ public class BrevoEmailService {
                         asunto,
                         texto))
                 .retrieve()
-                .toBodilessEntity();
+                .body(BrevoResponse.class);
+        if (response == null || response.messageId() == null || response.messageId().isBlank()) {
+            throw new IllegalStateException("Brevo aceptó la solicitud sin devolver messageId");
+        }
+        return response.messageId();
     }
 
     private Sender crearRemitente(String remitente) {
@@ -64,5 +68,8 @@ public class BrevoEmailService {
     }
 
     private record EmailRequest(Sender sender, List<Recipient> to, String subject, String textContent) {
+    }
+
+    private record BrevoResponse(String messageId) {
     }
 }

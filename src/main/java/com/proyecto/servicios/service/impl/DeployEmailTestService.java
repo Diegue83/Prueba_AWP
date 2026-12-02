@@ -36,10 +36,10 @@ public class DeployEmailTestService {
         }
 
         try {
-            brevoEmailService.enviarCorreo(remitente, DESTINATARIO,
+            String messageId = brevoEmailService.enviarCorreo(remitente, DESTINATARIO,
                     "Prueba de envío de correo - GestoPago",
                     "El envío de correos funciona. La aplicación GestoPago inició correctamente.");
-            log.info("Correo de prueba del despliegue enviado a {}", DESTINATARIO);
+            log.info("Brevo aceptó el correo de prueba del despliegue; messageId={}", messageId);
         } catch (RestClientException | IllegalStateException e) {
             log.error("No se pudo enviar el correo de prueba del despliegue: {}", e.getMessage());
         }

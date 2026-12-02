@@ -64,10 +64,10 @@ public class TicketCorreoService {
                 return;
             }
             GestoPagoProduct producto = productRepository.findById(pago.getIdProducto()).orElse(null);
-            brevoEmailService.enviarCorreo(remitente, correo,
+            String messageId = brevoEmailService.enviarCorreo(remitente, correo,
                     "Ticket GestoPago #" + pago.getId(), textoTicket(pago, producto));
-            log.info("Ticket enviado por correo idPago={} clienteId={} estatus={}",
-                    pago.getId(), pago.getClienteId(), pago.getEstatus());
+            log.info("Brevo aceptó la solicitud del ticket idPago={} clienteId={} estatus={} messageId={}",
+                    pago.getId(), pago.getClienteId(), pago.getEstatus(), messageId);
         } catch (DataAccessException | RestClientException | IllegalStateException e) {
             log.error("No se pudo enviar el ticket por correo idPago={}: {}",
                     pago.getId(), e.getMessage());

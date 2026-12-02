@@ -51,7 +51,8 @@ Para habilitar los tickets, configurar `TICKETS_EMAIL_ENABLED=true`, `BREVO_API_
 `BREVO_API_URL` puede cambiarse para pruebas; por defecto usa `https://api.brevo.com/v3`.
 El correo de verificación del despliegue se envía al iniciar la aplicación y se puede deshabilitar
 con `DEPLOY_EMAIL_TEST_ENABLED=false`; `DEPLOY_EMAIL_TEST_FROM` permite usar un email remitente distinto.
-En Render, definir estas variables en la configuración del servicio, no en `.env`.
+Una respuesta aceptada por la API no confirma la entrega; revisar el evento `delivered`, `error` o
+`bounces` y el `messageId` en Brevo. En Render, definir estas variables en la configuración del servicio, no en `.env`.
 Sin configurar Brevo, el ticket sigue disponible en la app y el envío por correo queda deshabilitado.
 
 ### Segundo factor (TOTP)
